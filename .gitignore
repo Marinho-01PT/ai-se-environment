@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- AI-SE environment ---
+# Secrets (also covered above, kept explicit)
+.env
+!.env.example
+# Generated project workspaces: keep artefacts, drop caches/venvs/build output
+workspace/*/**/__pycache__/
+workspace/*/**/.pytest_cache/
+workspace/*/**/.venv/
+workspace/*/**/.coverage
+workspace/*/**/htmlcov/
+workspace/*/.cache/
+.streamlit/secrets.toml

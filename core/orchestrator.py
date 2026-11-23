@@ -1,0 +1,128 @@
+"""Phase state machine P1..P7 with per-phase status persisted in state.json.
+
+Rules:
+- Phases run in order. The *current* phase is the first one not yet approved.
+- Only the current phase can be approved (developer gate between phases).
+- Reopening a phase (e.g. P3 refinement, P7 change propagation) sets it and
+  every later phase back to draft, since their artefacts may now be stale.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+
+
+class Phase(str, Enum):
+    P1 = "P1"
+    P2 = "P2"
+    P3 = "P3"
+    P4 = "P4"
+    P5 = "P5"
+    P6 = "P6"
+    P7 = "P7"
+
+    @property
+    def title(self) -> str:
+        return PHASE_TITLES[self]
+
+
+PHASE_TITLES: dict[Phase, str] = {
+    Phase.P1: "Requirements",
+    Phase.P2: "UML Design",
+    Phase.P3: "Design Refinement",
+    Phase.P4: "Code Generation",
+    Phase.P5: "Testing",
+    Phase.P6: "Deployment",
+    Phase.P7: "Maintenance",
+}
+
+PHASES: list[Phase] = list(Phase)
+
+
+class PhaseStatus(str, Enum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+
+
+class PhaseError(Exception):
+    """Raised on an invalid phase transition."""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class Orchestrator:
+    """Tracks phase progress for one project in workspace/<project>/state.json."""
+
+    STATE_FILE = "state.json"
+
+    def __init__(self, project_dir: Path):
+        self.project_dir = Path(project_dir)
+        self.state_path = self.project_dir / self.STATE_FILE
+        self.statuses: dict[Phase, PhaseStatus] = {p: PhaseStatus.DRAFT for p in PHASES}
+        self.updated_at: str | None = None
+        if self.state_path.exists():
+            self._load()
+        else:
+            self.save()
+
+    # ---- queries -------------------------------------------------------
+    @property
+    def project_name(self) -> str:
+        return self.project_dir.name
+
+    @property
+    def current_phase(self) -> Phase | None:
+        """First non-approved phase, or None if all phases are approved."""
+        for phase in PHASES:
+            if self.statuses[phase] is not PhaseStatus.APPROVED:
+                return phase
+        return None
+
+    def status(self, phase: Phase) -> PhaseStatus:
+        return self.statuses[phase]
+
+    def can_approve(self, phase: Phase) -> bool:
+        return phase == self.current_phase
+
+    # ---- transitions ---------------------------------------------------
+    def approve(self, phase: Phase) -> None:
+        if not self.can_approve(phase):
+            raise PhaseError(
+                f"Cannot approve {phase.value}: current phase is "
+                f"{self.current_phase.value if self.current_phase else 'none (all approved)'}"
+            )
+        self.statuses[phase] = PhaseStatus.APPROVED
+        self.save()
+
+    def reopen(self, phase: Phase) -> None:
+        """Set `phase` and all later phases back to draft."""
+        start = PHASES.index(phase)
+        for p in PHASES[start:]:
+            self.statuses[p] = PhaseStatus.DRAFT
+        self.save()
+
+    # ---- persistence ---------------------------------------------------
+    def to_dict(self) -> dict:
+        return {
+            "project": self.project_name,
+            "updated_at": self.updated_at,
+            "phases": {p.value: self.statuses[p].value for p in PHASES},
+        }
+
+    def save(self) -> None:
+        self.project_dir.mkdir(parents=True, exist_ok=True)
+        self.updated_at = _now()
+        tmp = self.state_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self.state_path)
+
+    def _load(self) -> None:
+        data = json.loads(self.state_path.read_text(encoding="utf-8"))
+        for key, value in data.get("phases", {}).items():
+            self.statuses[Phase(key)] = PhaseStatus(value)
+        self.updated_at = data.get("updated_at")

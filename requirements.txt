@@ -1,0 +1,4 @@
+openai-agents>=0.25,<1
+streamlit>=1.67,<2
+python-dotenv>=1.2,<2
+pytest>=9.2,<10

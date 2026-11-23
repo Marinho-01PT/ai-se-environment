@@ -28,7 +28,13 @@ core/config.py         loads .env -> Settings (api key, model, base url, cache f
 core/llm.py            the ONLY way to call the LLM: OpenRouter client setup, make_agent,
                        run_text / run_structured (+ _sync variants), retries, cache
 scripts/check_llm.py   one-prompt smoke test to verify the key/model work
-core/orchestrator.py   phase state machine P1..P7, status draft/approved -> state.json
+core/orchestrator.py   phase state machine P1..P7, status draft/approved -> state.json,
+                       approval gate (REQUIRED_ARTEFACTS per phase)
+core/conversation.py   typed chat history per project -> conversation.json
+core/requirements_flow.py   P1 workflow (UI-agnostic): description -> questions <-> answers
+                       -> requirements; regenerate with feedback; save Markdown edits
+core/requirements_store.py  requirements.json <-> requirements.md (render + parse), stable IDs
+se_agents/requirements_agent.py  P1 pydantic models, agent instructions, prompt builder
 core/artefact_store.py create/list projects, read/write artefacts under workspace/<project>/
 core/traceability.py   REQ-ID -> use case -> class -> code -> test links (traceability.json)
 workspace/<project>/   generated artefacts (one folder per project)
@@ -42,6 +48,30 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - The current phase is the first phase that is not yet approved. Only the current phase can be approved.
 - `reopen(phase)` sets that phase and every later phase back to `draft`. It is used for refinement (P3) and for change propagation (P7).
 - State lives in `workspace/<project>/state.json`. Writes go through the orchestrator only.
+- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`.
+- Changing an approved phase's artefacts (by editing or regenerating) reopens that phase, which resets every later phase to draft.
+
+### P1 Requirements
+- **Agent output:** `RequirementsAgentReply` is a discriminated union on `status`.
+  - `QuestionsReply`: `understanding` plus 1–5 `ClarifyingQuestion`s, each with `topic`, `question`, `reason` and `default_assumption`.
+  - `RequirementsReply`: `summary`, `actors`, `functional` (REQ), `non_functional` (NFR), `assumptions`, `out_of_scope`.
+  - Every REQ and NFR has at least one Given/When/Then `AcceptanceCriterion`. Validators reject duplicate IDs and actors that are used but not declared.
+- **Flow:** the steps are `submit_description`, `submit_answers`, `submit_message` (free chat, routed by `p1_state`), `generate_now`, `regenerate_with_feedback`, `retry` and `save_markdown_edit`.
+  - Each step saves the developer's input before calling the LLM. After an `LLMError` the input is kept, the state becomes `READY_TO_GENERATE`, and the UI offers a Retry button.
+- **No silent inventions:** a blank answer means "use the default assumption".
+  - `_ensure_assumptions` adds each such default to `assumptions` (`source="unanswered_question"`) if the model left it out.
+- **Question cap:** at most `MAX_QUESTION_ROUNDS = 3` question rounds per generation.
+  - After that, and for "Generate now" and regeneration, the output model becomes `RequirementsReply` alone. A questions reply then fails validation and triggers the repair retry.
+- **Source of truth:** `requirements.json` (`RequirementsDocument`), which holds the revision, `id_registry` and `changes`. `requirements.md` is rendered from it.
+  - When the developer edits the Markdown, it is parsed back by `parse_markdown`. Invalid structure raises `RequirementsParseError` with a line number, and nothing is written.
+  - `### NEW: Title` adds a requirement. Deleting a requirement retires its ID.
+- **Stable IDs** (`assign_ids`):
+  1. A model-provided ID is kept unless its content shares almost no words with the previous item that had that ID. This catches recycled IDs.
+  2. Items without an ID are matched to previous items by Jaccard overlap of content words. Boilerplate and words common across the spec are ignored.
+  3. Anything left gets the next number.
+  4. Removed IDs are retired forever.
+  - Every ID decision is listed in `RequirementsDocument.changes`, and the UI shows it.
+  - Known limit: a full rewording with synonyms (e.g. "delete" → "remove", nothing else in common) gets a new ID, and that is logged in `changes`.
 
 ### LLM layer (`core/llm.py`)
 - **Setup:** `configure_llm()` creates an `AsyncOpenAI` client for OpenRouter and registers it with the SDK as the default client. It also selects the `chat_completions` API and disables tracing.
@@ -64,7 +94,8 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - Never commit `.env` or API keys. Read every setting through `core.config.get_settings()`. Never call `os.getenv` anywhere else.
 - Never hard-code the model name. Use `Settings.model`.
 - Never call `Runner.run` or the OpenAI client directly. Go through `core.llm`.
-- Unit tests must not hit the network or spend budget. Monkeypatch `core.llm._call_agent`, as `tests/test_llm.py` does.
+- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py`).
+- Workflow logic belongs in `core/*_flow.py`, never in `app/main.py`. The UI only calls flow functions and displays the results.
 - Agents write only inside `workspace/<project>/`, and they write through `tools/file_io` / `core/artefact_store`.
 - Diagrams are Mermaid source in `.mmd` files. Keep them parseable, since P7 drift detection relies on that.
 - Every requirement has a stable ID (`REQ-001`). Use cases, code and tests reference these IDs so that traceability works.

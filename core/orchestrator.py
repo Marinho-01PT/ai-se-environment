@@ -41,6 +41,11 @@ PHASE_TITLES: dict[Phase, str] = {
 
 PHASES: list[Phase] = list(Phase)
 
+# Approval gate: files (relative to the project dir) that must exist before approving.
+REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
+    Phase.P1: ["requirements.json", "requirements.md"],
+}
+
 
 class PhaseStatus(str, Enum):
     DRAFT = "draft"
@@ -86,16 +91,22 @@ class Orchestrator:
     def status(self, phase: Phase) -> PhaseStatus:
         return self.statuses[phase]
 
+    def missing_artefacts(self, phase: Phase) -> list[str]:
+        """Artefacts that must exist before `phase` can be approved."""
+        return [f for f in REQUIRED_ARTEFACTS.get(phase, []) if not (self.project_dir / f).exists()]
+
     def can_approve(self, phase: Phase) -> bool:
-        return phase == self.current_phase
+        return phase == self.current_phase and not self.missing_artefacts(phase)
 
     # ---- transitions ---------------------------------------------------
     def approve(self, phase: Phase) -> None:
-        if not self.can_approve(phase):
+        if phase != self.current_phase:
             raise PhaseError(
                 f"Cannot approve {phase.value}: current phase is "
                 f"{self.current_phase.value if self.current_phase else 'none (all approved)'}"
             )
+        if missing := self.missing_artefacts(phase):
+            raise PhaseError(f"Cannot approve {phase.value}: missing {', '.join(missing)}")
         self.statuses[phase] = PhaseStatus.APPROVED
         self.save()
 

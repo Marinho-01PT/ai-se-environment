@@ -1,0 +1,99 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "kind": "description",
+      "text": "I want to do a calendar app",
+      "phase": "P1",
+      "payload": {},
+      "ts": "2026-11-23T16:49:55+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "questions",
+      "text": "You want to build a calendar application. Beyond the basic idea of managing calendar events, nothing is specified yet: there is no information about who uses it, where the data lives, what kind of interface it has, or which calendar features are in scope.",
+      "phase": "P1",
+      "payload": {
+        "status": "questions",
+        "understanding": "You want to build a calendar application. Beyond the basic idea of managing calendar events, nothing is specified yet: there is no information about who uses it, where the data lives, what kind of interface it has, or which calendar features are in scope.",
+        "questions": [
+          {
+            "topic": "users_roles",
+            "question": "Is the calendar single-user (each person only sees their own events, no login needed) or multi-user (accounts with login, and possibly sharing calendars between users)?",
+            "reason": "This decides whether you need authentication, a user/calendar-membership data model and permission rules, or just a local personal calendar.",
+            "default_assumption": "Single-user local calendar with no accounts or login; every event belongs to the one local user."
+          },
+          {
+            "topic": "ui",
+            "question": "Which client type should the calendar have: a web app in the browser, a desktop app, a mobile app, or a command-line tool?",
+            "reason": "The UI type determines the technology stack, the interaction requirements (e.g. month/week view rendering) and the performance targets.",
+            "default_assumption": "A web application usable in a modern desktop browser, with month and week views."
+          },
+          {
+            "topic": "persistence",
+            "question": "Where should the data be stored: locally on the user's machine (e.g. SQLite file or browser storage) or on a shared server (e.g. PostgreSQL) so it can be reached from several devices?",
+            "reason": "This decides the architecture: local file storage versus a server with a database, backup and concurrent-access handling.",
+            "default_assumption": "Local persistence in a single SQLite database file on the user's machine; data survives restarts and no server is needed."
+          },
+          {
+            "topic": "integrations",
+            "question": "Which external integrations are required in the first version: none, calendar sync (Google Calendar / Microsoft 365), email invitations to attendees, or reminder notifications?",
+            "reason": "External sync and email invitations add OAuth, third-party APIs and delivery concerns that substantially change scope and the data model.",
+            "default_assumption": "No external integrations in the first version; reminders are shown in-app only and no emails are sent."
+          },
+          {
+            "topic": "scope",
+            "question": "Which event features must the first version support: only one-off events with title/start/end, or also recurring events, all-day events, reminders, categories/colors and search?",
+            "reason": "Recurring events in particular add significant complexity to the data model and to editing/deleting single occurrences.",
+            "default_assumption": "One-off events with title, start date/time, end date/time and optional description, plus all-day events and in-app reminders; recurring events and categories are excluded from the first version."
+          }
+        ]
+      },
+      "ts": "2026-11-23T16:50:00+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "answers",
+      "text": "**Q1. Is the calendar single-user (each person only sees their own events, no login needed) or multi-user (accounts with login, and possibly sharing calendars between users)?**  \n_(no answer, assume: Single-user local calendar with no accounts or login; every event belongs to the one local user.)_\n\n**Q2. Which client type should the calendar have: a web app in the browser, a desktop app, a mobile app, or a command-line tool?**  \nWeb app in the browser with month and week view\n\n**Q3. Where should the data be stored: locally on the user's machine (e.g. SQLite file or browser storage) or on a shared server (e.g. PostgreSQL) so it can be reached from several devices?**  \n_(no answer, assume: Local persistence in a single SQLite database file on the user's machine; data survives restarts and no server is needed.)_\n\n**Q4. Which external integrations are required in the first version: none, calendar sync (Google Calendar / Microsoft 365), email invitations to attendees, or reminder notifications?**  \n_(no answer, assume: No external integrations in the first version; reminders are shown in-app only and no emails are sent.)_\n\n**Q5. Which event features must the first version support: only one-off events with title/start/end, or also recurring events, all-day events, reminders, categories/colors and search?**  \nOne-off and recurring events (weekly), all-day events, search by title",
+      "phase": "P1",
+      "payload": {
+        "answers": [
+          null,
+          "Web app in the browser with month and week view",
+          null,
+          null,
+          "One-off and recurring events (weekly), all-day events, search by title"
+        ]
+      },
+      "ts": "2026-11-23T16:51:49+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "requirements",
+      "text": "Requirements revision 1: 16 functional, 5 non-functional, 11 assumptions. See the Requirements tab.",
+      "phase": "P1",
+      "payload": {
+        "revision": 1
+      },
+      "ts": "2026-11-23T16:52:27+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Architecture: a local web app with a Python backend (REST API) and SQLite persistence,\nserved on localhost, plus a simple browser frontend. Remove the IndexedDB assumption.\nEvent data must not leave the local machine. NFR-005: only the current Chrome version.\nKeep all existing IDs.",
+      "phase": "P1",
+      "payload": {},
+      "ts": "2026-11-23T16:53:42+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "requirements",
+      "text": "Requirements revision 2: 16 functional, 6 non-functional, 15 assumptions. See the Requirements tab.",
+      "phase": "P1",
+      "payload": {
+        "revision": 2
+      },
+      "ts": "2026-11-23T16:54:25+00:00"
+    }
+  ]
+}

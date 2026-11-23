@@ -233,4 +233,5 @@ workspace/*/**/.venv/
 workspace/*/**/.coverage
 workspace/*/**/htmlcov/
 workspace/*/.cache/
+workspace/*/.llm_cache/
 .streamlit/secrets.toml

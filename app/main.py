@@ -18,9 +18,18 @@ import streamlit as st  # noqa: E402
 
 from core import artefact_store  # noqa: E402
 from core.config import get_settings  # noqa: E402
+from core.llm import LLMError  # noqa: E402
 from core.orchestrator import PHASES, Orchestrator, PhaseStatus  # noqa: E402
 
 st.set_page_config(page_title="AI-SE Environment", layout="wide")
+
+
+def respond(prompt: str) -> str:
+    """Route a chat message to the current phase's agent (placeholder until agents exist).
+
+    Agent calls go through core.llm and may raise LLMError (e.g. LLMBudgetError).
+    """
+    return "_(Agents not implemented yet.)_"
 
 settings = get_settings()
 
@@ -46,9 +55,10 @@ with st.sidebar:
             except ValueError as exc:
                 st.error(str(exc))
 
-    st.caption(f"Model: `{settings.model}`")
-    if not settings.openai_api_key:
-        st.warning("OPENAI_API_KEY not set (copy .env.example to .env).")
+    st.caption(f"Model: `{settings.model}` via OpenRouter"
+               + (" · cache on" if settings.llm_cache else ""))
+    if not settings.openrouter_api_key:
+        st.warning("OPENROUTER_API_KEY not set (copy .env.example to .env).")
 
 if not selected:
     st.info("Create or select a project in the sidebar to start.")
@@ -88,12 +98,18 @@ with chat_col:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
+    if error := st.session_state.pop("llm_error", None):
+        st.error(error, icon="🚫")
+
     if prompt := st.chat_input("Message the assistant…"):
         st.session_state[history_key].append({"role": "user", "content": prompt})
-        # Placeholder until agents are wired in.
-        st.session_state[history_key].append(
-            {"role": "assistant", "content": "_(Agents not implemented yet.)_"}
-        )
+        try:
+            reply = respond(prompt)
+        except LLMError as exc:
+            # 402 budget / 429 rate limit / config problems -> readable message, no traceback
+            st.session_state["llm_error"] = exc.user_message
+        else:
+            st.session_state[history_key].append({"role": "assistant", "content": reply})
         st.rerun()
 
 with tabs_col:

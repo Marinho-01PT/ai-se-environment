@@ -6,15 +6,18 @@ An AI-assisted software engineering environment. LLM agents guide a developer th
 
 ## Requirements
 - Python 3.12
-- An OpenAI API key
+- An OpenRouter API key (the course provides one per group, with a daily budget)
 
 ## Install
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env      # then set OPENAI_API_KEY (and optionally OPENAI_MODEL)
+cp .env.example .env      # then set OPENROUTER_API_KEY
+python scripts/check_llm.py   # sends one test prompt; prints the reply
 ```
+
+Set `LLM_CACHE=true` in `.env` to cache responses in `workspace/<project>/.llm_cache/`. This saves budget and makes demos reproducible.
 
 ## Run
 ```bash

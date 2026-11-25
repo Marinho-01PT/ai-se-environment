@@ -137,6 +137,17 @@ def save_diagram(project_dir: Path, kind: str, text: str) -> DesignDocument:
     return doc
 
 
+def update_classes(project_dir: Path, add: list[ClassTrace], remove: list[str]) -> DesignDocument:
+    """Add/remove class trace entries (used when P7 aligns the diagram with the code)."""
+    doc = load_document(project_dir)
+    classes = [c for c in doc.classes if c.name not in remove]
+    classes += [c for c in add if c.name not in {x.name for x in classes}]
+    doc = doc.model_copy(update={"classes": classes, "updated_at": _now()})
+    file_io.write_text(project_dir, META_FILE, doc.model_dump_json(indent=2) + "\n")
+    _snapshot(project_dir, doc)
+    return doc
+
+
 # ---------------------------------------------------------------- revision history
 def _revision_dir(revision: int) -> str:
     return f"{HISTORY_DIR}/rev-{revision:03d}"

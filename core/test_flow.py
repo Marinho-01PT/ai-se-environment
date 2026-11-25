@@ -385,8 +385,9 @@ def _apply_fix(project_dir: Path, doc: TestingDocument, codegen, fix, failure_te
 
 
 def auto_fix(project_dir: Path, progress: Progress = _noop,
-             max_rounds: int = MAX_FIX_ROUNDS) -> StepResult:
-    """Triage -> fix -> rerun, at most `max_rounds` times, until the suite is green."""
+             max_rounds: int = MAX_FIX_ROUNDS, reopen: bool = True) -> StepResult:
+    """Triage -> fix -> rerun, at most `max_rounds` times, until the suite is green.
+    `reopen=False` when a later phase (P7) owns the changes: P5 then stays approved."""
     _require_p4(project_dir)
     doc = test_store.load_document(project_dir)
     if doc is None or not doc.complete:
@@ -417,7 +418,8 @@ def auto_fix(project_dir: Path, progress: Progress = _noop,
                          | {f.path for f in codegen.plan.files if f.path.endswith(".py")})
         progress(f"Fix round {n}/{max_rounds}: analysing {len(failure_dicts)} failure(s)...")
         plan = run_triage_agent(TriageInput(reqs.spec, failure_dicts, files, allowed), project_dir)
-        reopened = _reopen_if_approved(project_dir) or reopened
+        if reopen:
+            reopened = _reopen_if_approved(project_dir) or reopened
         failure_text = "\n".join(f"- {f['test']}: {f['message'][:200]}" for f in failure_dicts)
         applied = []
         for i, fix in enumerate(plan.fixes, start=1):

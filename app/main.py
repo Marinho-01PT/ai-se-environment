@@ -28,6 +28,7 @@ from core import (  # noqa: E402
     conversation,
     design_flow,
     design_store,
+    maintenance_flow,
     requirements_flow,
     requirements_store,
     review_flow,
@@ -106,6 +107,21 @@ def show_step_result(result) -> None:
         flash("success", f"Requirements revision {result.document.revision} written.")
     if getattr(result, "design", None) is not None:
         flash("success", f"Design revision {result.design.revision} written.")
+    if isinstance(result, maintenance_flow.StepResult):
+        if result.reopened:
+            flash("warning", "P7 was approved and has been reopened.")
+        cr, m = result.change, result.maintenance
+        if result.action == "analyse":
+            flash("success", f"{cr.id} analysed: review the impact in the Maintenance tab.")
+        elif result.action == "apply":
+            flash("success" if cr.status == "applied" else "warning", f"{cr.id} {cr.status}: {cr.result}")
+        elif result.action == "discard":
+            flash("success", f"{cr.id} discarded.")
+        elif result.action in ("drift", "resolve"):
+            n = len(m.drift)
+            flash("success" if n == 0 else "warning",
+                  "Class diagram and code agree." if n == 0 else f"{n} drift finding(s).")
+        return
     if isinstance(result, deploy_flow.StepResult):
         d = result.deploy
         if result.reopened:
@@ -253,6 +269,8 @@ p3_approved = orch.status(Phase.P3) is PhaseStatus.APPROVED
 p4_approved = orch.status(Phase.P4) is PhaseStatus.APPROVED
 p5_approved = orch.status(Phase.P5) is PhaseStatus.APPROVED
 p6_approved = orch.status(Phase.P6) is PhaseStatus.APPROVED
+p7_approved = orch.status(Phase.P7) is PhaseStatus.APPROVED
+maintenance = maintenance_flow.load_document(project_dir)
 p6 = deploy_flow.p6_state(project_dir)
 deploy = deploy_flow.load_document(project_dir)
 p5 = test_flow.p5_state(project_dir)
@@ -266,7 +284,7 @@ p2 = design_flow.p2_state(project_dir)
 design_doc = design_store.load_document(project_dir)
 # The chat works on P1 until the requirements are approved, then on the design (P2), and
 # on the design refinement (P3) once the design is approved.
-focus = (Phase.P6 if p5_approved else Phase.P5 if p4_approved else Phase.P4 if p3_approved else Phase.P3 if p2_approved else
+focus = (Phase.P7 if p6_approved else Phase.P6 if p5_approved else Phase.P5 if p4_approved else Phase.P4 if p3_approved else Phase.P3 if p2_approved else
          Phase.P2 if p1_approved else Phase.P1)
 
 chat_col, tabs_col = st.columns([2, 3])
@@ -495,6 +513,26 @@ def chat_p6() -> None:
         run_step(deploy_flow.STATUS_CONFIG, deploy_flow.submit_message, prompt)
 
 
+def chat_p7() -> None:
+    rep = maintenance_flow.report(project_dir)
+    if rep["open_changes"]:
+        line = f"📝 Open change request(s): {', '.join(rep['open_changes'])} (Maintenance tab)."
+    elif maintenance is None or not rep["drift_current"]:
+        line = "🟢 Deployed. Describe a change request below, or run the drift check."
+    elif rep["open_drift"]:
+        line = f"🔍 {len(rep['open_drift'])} drift finding(s) need a decision (Maintenance tab)."
+    else:
+        line = "✅ No open changes, diagram and code agree." + (" P7 approved." if p7_approved else
+                                                              " Approve P7 in the Maintenance tab.")
+    st.caption(line)
+    show_history()
+    if maintenance is None or not rep["drift_current"]:
+        if st.button("Run drift check", type="primary", key="drift_chat"):
+            run_step(maintenance_flow.STATUS_DRIFT, maintenance_flow.run_drift_check)
+    if prompt := st.chat_input("Describe a change request (e.g. 'events get a colour')…", key="chat_P7"):
+        run_step(maintenance_flow.STATUS_ANALYSING, maintenance_flow.analyse_change, prompt)
+
+
 def show_history() -> None:
     with st.container(height=520):
         for message in conversation.load(project_dir):
@@ -507,7 +545,7 @@ with chat_col:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
     {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3, Phase.P4: chat_p4,
-     Phase.P5: chat_p5, Phase.P6: chat_p6}[focus]()
+     Phase.P5: chat_p5, Phase.P6: chat_p6, Phase.P7: chat_p7}[focus]()
 
 SEVERITY_ICON = {"high": "🔴", "medium": "🟠", "low": "🟡"}
 DECISIONS = {"open": "Undecided", "accepted": "Accept", "rejected": "Reject"}
@@ -937,25 +975,116 @@ def deployment_tab() -> None:
                 run_step(deploy_flow.STATUS_CONFIG, deploy_flow.revise_with_feedback, fb)
 
 
+CR_ICON = {"analysed": "📝", "applying": "⏳", "applied": "✅", "failed": "⚠️", "discarded": "🗑️"}
+STEP_ICON = {"pending": "⏳", "done": "✅", "failed": "❌"}
+RESOLUTIONS = {"open": "Undecided", "diagram": "Update diagram", "code": "Fix code", "ignore": "Ignore"}
+
+
+def maintenance_tab() -> None:
+    if not p6_approved:
+        st.info("Approve the deployment (P6) first. P7 then handles change requests and drift.")
+        return
+    rep = maintenance_flow.report(project_dir)
+    if p7_approved:
+        st.success("P7 approved (maintenance release). A new change request reopens P7.")
+    elif current is Phase.P7:
+        approve_button(Phase.P7, key="approve_maint_tab")
+    changes_tab, drift_tab = st.tabs(["Change requests", "Drift"])
+
+    with changes_tab:
+        st.caption("Describe a change in the chat. P7 analyses its impact (requirements, design, "
+                   "code, tests); after your review it updates every artefact and verifies the result.")
+        if maintenance is None or not maintenance.changes:
+            st.info("No change requests yet.")
+        for cr in reversed(maintenance.changes if maintenance else []):
+            a = cr.analysis
+            with st.expander(f"{CR_ICON[cr.status]} {cr.id} · {cr.status} · {cr.request[:80]}",
+                             expanded=cr.status in ("analysed", "failed")):
+                st.markdown(f"**Impact:** {a.summary}")
+                st.markdown("**Requirements:**\n" + "\n".join(
+                    f"- {c.action} {c.id or '(new)'}: {c.description}" for c in a.requirement_changes))
+                st.markdown(f"**Design:** {a.design_changes}")
+                if a.code_files:
+                    st.markdown("**Code files:**\n" + "\n".join(f"- `{f.path}`: {f.instructions}"
+                                                                for f in a.code_files))
+                if a.test_files:
+                    st.markdown("**Test files:**\n" + "\n".join(f"- `{f.path}`: {f.instructions}"
+                                                                for f in a.test_files))
+                if a.risks:
+                    st.markdown("**Risks:**\n" + "\n".join(f"- {r}" for r in a.risks))
+                st.caption(" · ".join(f"{STEP_ICON[s.status]} {s.name}" + (f": {s.detail}" if s.detail else "")
+                                      for s in cr.steps))
+                if cr.status in ("analysed", "failed"):
+                    c1, c2 = st.columns(2)
+                    label = "Apply change" if cr.status == "analysed" else "Resume"
+                    if c1.button(label, type="primary", key=f"apply::{cr.id}",
+                                 help="Updates requirements, design, code and tests, then runs the "
+                                      "tests (+ fix loop) and the start check."):
+                        run_step(f"Applying {cr.id}...", maintenance_flow.apply_change, cr.id)
+                    if c2.button("Discard", key=f"discard::{cr.id}"):
+                        maintenance_flow.discard_change(project_dir, cr.id)
+                        st.rerun()
+
+    with drift_tab:
+        checked = maintenance.drift_checked_at if maintenance else None
+        st.caption("Compares the class diagram with the Python code (classes, public methods, "
+                   "attributes). " + (f"Last check: {checked}" if checked else "Not checked yet.")
+                   + ("" if rep["drift_current"] or not checked else " (outdated)"))
+        if st.button("Run drift check", key="drift_tab"):
+            run_step(maintenance_flow.STATUS_DRIFT, maintenance_flow.run_drift_check)
+        items = maintenance.drift if maintenance else []
+        if checked and not items:
+            st.success("The class diagram and the code agree.")
+        if items:
+            c1, c2, c3 = st.columns(3)
+            if c1.button("All undecided → update diagram", key="drift_all_diagram"):
+                maintenance_flow.set_all_resolutions(project_dir, "diagram")
+                st.rerun()
+            if c2.button("All undecided → fix code", key="drift_all_code"):
+                maintenance_flow.set_all_resolutions(project_dir, "code")
+                st.rerun()
+            if c3.button("All undecided → ignore", key="drift_all_ignore"):
+                maintenance_flow.set_all_resolutions(project_dir, "ignore")
+                st.rerun()
+            for d in items:
+                cols = st.columns([3, 2])
+                cols[0].markdown(f"`{d.id}` {d.label}" + (f"  \n<small>{d.file}</small>" if d.file else ""),
+                                 unsafe_allow_html=True)
+                choice = cols[1].selectbox("Resolution", list(RESOLUTIONS), format_func=RESOLUTIONS.get,
+                                           index=list(RESOLUTIONS).index(d.resolution),
+                                           key=f"drift::{d.id}::{checked}::{d.resolution}", label_visibility="collapsed")
+                if choice != d.resolution:
+                    maintenance_flow.set_resolution(project_dir, d.id, choice)
+                    st.rerun()
+            chosen = sum(1 for d in items if d.resolution in ("diagram", "code"))
+            if st.button(f"Apply {chosen} resolution(s)", type="primary", disabled=not chosen,
+                         key="drift_apply"):
+                run_step("Resolving drift...", maintenance_flow.apply_drift)
+
+
 def traceability_tab() -> None:
     if doc is None:
         st.info("No requirements yet.")
         return
-    rows = traceability.requirement_matrix(doc.spec, design_doc)
+    rows = traceability.build_for_project(project_dir)
     if design_doc is None:
         st.caption("Use cases and classes appear here once the design (P2) exists.")
     else:
         uncovered = [r.req_id for r in rows if r.kind == "functional" and not r.use_cases]
         traced = sum(1 for r in rows if r.covered)
-        st.caption(f"{traced}/{len(rows)} requirements traced to the design"
+        tested = sum(1 for r in rows if r.tested)
+        st.caption(f"{traced}/{len(rows)} requirements traced to the design · {tested}/{len(rows)} "
+                   "referenced by tests"
                    + (f" · not covered by a use case: {', '.join(uncovered)}" if uncovered else ""))
     st.dataframe([{"Requirement": r.req_id, "Title": r.title,
-                   "Use cases": ", ".join(r.use_cases), "Classes": ", ".join(r.classes)}
+                   "Use cases": ", ".join(r.use_cases), "Classes": ", ".join(r.classes),
+                   "Code": ", ".join(f.split("/")[-1] for f in r.code_files),
+                   "Tests": ", ".join(f.split("/")[-1] for f in r.test_files)}
                   for r in rows], hide_index=True, use_container_width=True)
 
 
 with tabs_col:
-    tab_names =["Requirements", "Design", "Code", "Tests", "Deployment", "Traceability"]
+    tab_names = ["Requirements", "Design", "Code", "Tests", "Deployment", "Maintenance", "Traceability"]
     tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
     with tabs["Requirements"]:
@@ -1036,3 +1165,6 @@ with tabs_col:
 
     with tabs["Deployment"]:
         deployment_tab()
+
+    with tabs["Maintenance"]:
+        maintenance_tab()

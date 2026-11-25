@@ -51,6 +51,7 @@ REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
     Phase.P4: ["codegen.json"],
     Phase.P5: ["testing.json"],
     Phase.P6: ["deploy.json", "deploy/Dockerfile", "deploy/docker-compose.yml"],
+    Phase.P7: ["maintenance.json"],
 }
 
 
@@ -126,12 +127,35 @@ def _p6_blockers(project_dir: Path) -> list[str]:
     return out
 
 
+def _p7_blockers(project_dir: Path) -> list[str]:
+    """P7 (a maintenance release) needs every change request finished, a drift check of the
+    current design and code without open findings, and the P5/P6 checks on the current code."""
+    from tools.file_io import fingerprint
+    path = project_dir / "maintenance.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out = []
+    if open_crs := [c["id"] for c in data.get("changes", [])
+                    if c.get("status") in ("analysed", "applying", "failed")]:
+        out.append(f"change requests not finished: {', '.join(open_crs)}")
+    if data.get("drift_fingerprint") != fingerprint(project_dir, ("src", "design")):
+        out.append("no drift check of the current design and code")
+    elif open_drift := [d["id"] for d in data.get("drift", []) if d.get("resolution") == "open"]:
+        out.append(f"{len(open_drift)} drift finding(s) without a decision")
+    out += [f"tests: {b}" for b in _p5_blockers(project_dir)]
+    if (project_dir / "deploy.json").exists():
+        out += [f"deployment: {b}" for b in _p6_blockers(project_dir) if not b.startswith("tests:")]
+    return out
+
+
 # Extra approval conditions beyond required files (read artefacts directly, no flow imports).
 GATE_CHECKS: dict[Phase, Callable[[Path], list[str]]] = {
     Phase.P3: _p3_blockers,
     Phase.P4: _p4_blockers,
     Phase.P5: _p5_blockers,
     Phase.P6: _p6_blockers,
+    Phase.P7: _p7_blockers,
 }
 
 

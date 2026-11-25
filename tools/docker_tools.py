@@ -88,6 +88,7 @@ def render_compose(cfg: DeployConfig, project: str) -> str:
     lines = [
         "# Rendered by the AI-SE environment (P6). Start with:",
         "#   docker compose -f deploy/docker-compose.yml up --build",
+        f"name: {name}",     # otherwise Compose names the project after the 'deploy' folder
         "services:",
         "  app:",
         "    build:",

@@ -33,6 +33,9 @@ Kind = Literal[
     "fix",           # assistant (P5): one fix-loop round, payload = {"round": int}
     "deploy",        # assistant (P6): container configuration written, payload = {"port": int}
     "smoke",         # assistant (P6): build + smoke test result, payload = {"ok", "stage"}
+    "impact",        # assistant (P7): impact analysis of a change request, payload = {"change"}
+    "change",        # assistant (P7): change request applied/failed, payload = {"change", "status"}
+    "drift",         # assistant (P7): drift check / resolution, payload = {"findings": int}
 ]
 
 

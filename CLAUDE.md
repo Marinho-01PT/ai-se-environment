@@ -59,11 +59,15 @@ core/deploy_flow.py    P6 workflow: deploy config -> rendered container files ->
 se_agents/deploy_agent.py  P6 DeployConfig model/checks, config + deployment-fix prompts
 tools/docker_tools.py  render Dockerfile/compose/README/.dockerignore, static check,
                        local start check, docker build + smoke test
+core/maintenance_flow.py   P7 workflow: change requests (impact analysis -> apply through
+                       requirements, design, code, tests -> verify) and drift resolution
+se_agents/maintenance_agent.py  P7 ImpactAnalysis model/checks, instructions, prompt
+tools/drift.py         class diagram vs code drift detection, deterministic diagram update
 tools/diagram_render.py    Mermaid syntax check, class-diagram parser, HTML rendering
 tools/file_io.py       sandboxed read/write relative to the project dir (SandboxError)
 core/artefact_store.py create/list projects, read/write artefacts under workspace/<project>/
-core/traceability.py   REQ-ID -> use case -> class -> code -> test links (matrix so far;
-                       traceability.json persistence still TODO)
+core/traceability.py   REQ-ID -> use case -> class -> code file -> test file matrix,
+                       persisted as traceability.json; impact_of() for P7
 workspace/<project>/   generated artefacts (one folder per project)
 docs/ai-log.md         log of AI assistance used while building this project
 tests/                 tests for this tool itself (not generated project tests)
@@ -75,7 +79,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - The current phase is the first phase that is not yet approved. Only the current phase can be approved.
 - `reopen(phase)` sets that phase and every later phase back to `draft`. It is used for refinement (P3) and for change propagation (P7).
 - State lives in `workspace/<project>/state.json`. Writes go through the orchestrator only.
-- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`; for P5 `testing.json`; for P6 `deploy.json` and the Dockerfile/compose file. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems; P5: all test files written and a green run of exactly the current src/ and tests/; P6: no static problems, a passed start check and green tests of the current files, no failed smoke test of the current files).
+- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`; for P5 `testing.json`; for P6 `deploy.json` and the Dockerfile/compose file; for P7 `maintenance.json`. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems; P5: all test files written and a green run of exactly the current src/ and tests/; P6: no static problems, a passed start check and green tests of the current files, no failed smoke test of the current files; P7: no open change request, a drift check of the current design and code without undecided findings, and the P5/P6 checks).
 - Changing an approved phase's artefacts (by editing or regenerating) reopens that phase, which resets every later phase to draft.
 
 ### P1 Requirements
@@ -152,6 +156,13 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - **Smoke test** (optional button, needs a running Docker engine): `build_and_smoke` = docker build, temporary container on a free 127.0.0.1 port, HTTP GET, logs, cleanup. A failed smoke test of the current files blocks approval; "Docker not running" does not.
 - **Gate:** `REQUIRED_ARTEFACTS[P6]` = deploy.json, Dockerfile, compose; `GATE_CHECKS[P6]`: no static problems, passed start check with the current fingerprint of src/ + deploy/, P5's checks on the current code (green run), no failed current smoke test.
 
+### P7 Maintenance
+- **Ownership rule across phases:** a later phase may change earlier artefacts without reopening the earlier phase (P3 the design, P5/P6 the code, P7 everything); its own gate then re-checks the result. Only changing a phase's own artefacts after its approval reopens it.
+- **Change requests** (`maintenance_flow`, needs P6 approved): `analyse_change` = one structured call (`ImpactAnalysis`: requirement changes add/modify/remove, design changes, affected classes, EXISTING code and test files with instructions, risks). `analysis_model_for` rejects unknown ids, classes and paths, and demands code and test files for behaviour changes. The prompt contains the traceability matrix (`traceability.save_matrix`).
+- `apply_change` runs the steps requirements (requirements agent with the change as feedback, no questions, stable ids; new ids recorded) -> design (design agent) -> code (one call per named file via the P4 file agent) -> tests (new requirement ids are added to the first named test file in the test plan, then one call per named test file) -> verify (test run, fix loop if red, start check if P6 exists, drift check). Each step is stored; after an error `apply_change` resumes at the failed step. `discard_change` for analysed/failed requests.
+- **Drift** (`tools/drift.py`, no LLM): for every backend class of the class diagram (JS/frontend classes skipped): missing class, public methods and attributes missing in the code or extra in the code (properties count as attributes, ALL_CAPS constants and private names are ignored), plus public code classes the diagram lacks. The developer sets a resolution per finding (or for all undecided): "diagram" -> `apply_to_diagram` edits the Mermaid deterministically (and `design_store.update_classes` keeps the class trace in sync), "code" -> one code-agent call per file, then tests and start check, "ignore" (kept across later checks).
+- **Gate:** `REQUIRED_ARTEFACTS[P7] = maintenance.json` plus `GATE_CHECKS[P7]`: no change request in analysed/applying/failed, a drift check with the current fingerprint of src/ + design/ and no undecided finding, P5's checks, and P6's start/static checks if deployed. Approving P7 completes all phases; a new change request reopens P7.
+
 ### LLM layer (`core/llm.py`)
 - **Setup:** `configure_llm()` creates an `AsyncOpenAI` client for OpenRouter and registers it with the SDK as the default client. It also selects the `chat_completions` API and disables tracing.
   - The client's own retries are off (`max_retries=0`). Retrying happens only in this layer.
@@ -173,7 +184,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - Never commit `.env` or API keys. Read every setting through `core.config.get_settings()`. Never call `os.getenv` anywhere else.
 - Never hard-code the model name. Use `Settings.model`.
 - Never call `Runner.run` or the OpenAI client directly. Go through `core.llm`.
-- Unit tests must not hit the network or spend budget (an autouse fixture in `tests/conftest.py` makes any real LLM call fail). Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p6.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
+- Unit tests must not hit the network or spend budget (an autouse fixture in `tests/conftest.py` makes any real LLM call fail). Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p7.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
 - Workflow logic belongs in `core/*_flow.py`, never in `app/main.py`. The UI only calls flow functions and displays the results.
 - Agents write only inside `workspace/<project>/`, and they write through `tools/file_io` / `core/artefact_store`.
 - Diagrams are Mermaid source in `.mmd` files. Keep them parseable, since P7 drift detection relies on that.
@@ -190,3 +201,4 @@ python scripts/check_llm.py   # verify OpenRouter key + model (spends one tiny c
 streamlit run app/main.py
 pytest
 ```
+On Windows activate with `.venv\Scripts\Activate.ps1` (create the venv with `py -3.12 -m venv .venv`).

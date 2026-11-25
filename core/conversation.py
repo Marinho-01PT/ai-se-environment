@@ -25,7 +25,8 @@ Kind = Literal[
     "requirements",  # assistant: payload = {"revision": int, ...}
     "edit",          # user: manual edit of requirements.md / a design diagram saved
     "request",       # user (P2): generate the design, payload = {"guidance": str|None}
-    "design",        # assistant (P2): payload = {"revision": int}
+    "design",        # assistant (P2/P3): payload = {"revision": int}
+    "review",        # assistant (P3): design review, payload = {"design_revision": int}
 ]
 
 

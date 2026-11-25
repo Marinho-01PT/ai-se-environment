@@ -8,6 +8,8 @@ All writes go through tools.file_io (sandboxed to the project workspace).
 
 from __future__ import annotations
 
+import difflib
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from tools.diagram_render import DIAGRAM_KINDS, validate_mermaid
 SCHEMA_VERSION = 1
 DESIGN_DIR = "design"
 META_FILE = f"{DESIGN_DIR}/design.json"
+HISTORY_DIR = f"{DESIGN_DIR}/history"
 DIAGRAM_FILES: dict[str, str] = {kind: f"{DESIGN_DIR}/{kind}.mmd" for kind in DIAGRAM_KINDS}
 
 
@@ -93,6 +96,7 @@ def commit_design(
     """Write the four diagrams and design.json with the next revision number."""
     project_dir = Path(project_dir)
     previous = load_document(project_dir)
+    _ensure_snapshot(project_dir, previous)
     old = read_diagrams(project_dir)
     new = {kind: _normalise(text) for kind, text in reply.diagrams().items()}
     for kind, text in new.items():
@@ -109,6 +113,7 @@ def commit_design(
         edited=[k for k in DIAGRAM_KINDS if old.get(k) != new[k]],
     )
     file_io.write_text(project_dir, META_FILE, doc.model_dump_json(indent=2) + "\n")
+    _snapshot(project_dir, doc)
     return doc
 
 
@@ -122,9 +127,51 @@ def save_diagram(project_dir: Path, kind: str, text: str) -> DesignDocument:
         raise ValueError("There is no design to edit yet.")
     text = _normalise(text)
     validate_mermaid(kind, text)
+    _ensure_snapshot(project_dir, doc)
     file_io.write_text(project_dir, DIAGRAM_FILES[kind], text)
     doc = doc.model_copy(update={
         "revision": doc.revision + 1, "updated_at": _now(), "source": "edit", "edited": [kind],
     })
     file_io.write_text(project_dir, META_FILE, doc.model_dump_json(indent=2) + "\n")
+    _snapshot(project_dir, doc)
     return doc
+
+
+# ---------------------------------------------------------------- revision history
+def _revision_dir(revision: int) -> str:
+    return f"{HISTORY_DIR}/rev-{revision:03d}"
+
+
+def _snapshot(project_dir: Path, doc: DesignDocument) -> None:
+    """Copy the current diagrams and metadata to design/history/rev-NNN/ (for the diff view)."""
+    base = _revision_dir(doc.revision)
+    for kind, text in read_diagrams(project_dir).items():
+        if text is not None:
+            file_io.write_text(project_dir, f"{base}/{kind}.mmd", text)
+    file_io.write_text(project_dir, f"{base}/design.json", doc.model_dump_json(indent=2) + "\n")
+
+
+def _ensure_snapshot(project_dir: Path, doc: DesignDocument | None) -> None:
+    """Designs created before the history existed get their current revision saved first."""
+    if doc is not None and doc.revision not in list_revisions(project_dir):
+        _snapshot(project_dir, doc)
+
+
+def list_revisions(project_dir: Path) -> list[int]:
+    revs = {int(m.group(1)) for path in file_io.list_files(project_dir, HISTORY_DIR, "design.json")
+            if (m := re.search(r"rev-(\d+)/design\.json$", path))}
+    return sorted(revs)
+
+
+def read_revision(project_dir: Path, revision: int) -> dict[str, str | None]:
+    base = _revision_dir(revision)
+    return {kind: file_io.read_text(project_dir, f"{base}/{kind}.mmd") for kind in DIAGRAM_KINDS}
+
+
+def diff_revisions(project_dir: Path, old: int, new: int, kind: str) -> str:
+    """Unified diff of one diagram between two revisions ('' = unchanged)."""
+    a = read_revision(project_dir, old).get(kind) or ""
+    b = read_revision(project_dir, new).get(kind) or ""
+    return "".join(difflib.unified_diff(
+        a.splitlines(keepends=True), b.splitlines(keepends=True),
+        fromfile=f"rev {old}/{kind}.mmd", tofile=f"rev {new}/{kind}.mmd"))

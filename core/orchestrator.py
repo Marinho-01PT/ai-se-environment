@@ -10,6 +10,7 @@ Rules:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -46,6 +47,29 @@ REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
     Phase.P1: ["requirements.json", "requirements.md"],
     Phase.P2: ["design/design.json", "design/use_case.mmd", "design/class.mmd",
                "design/sequence.mmd", "design/deployment.mmd"],
+    Phase.P3: ["design/review.json"],
+}
+
+
+def _p3_blockers(project_dir: Path) -> list[str]:
+    """P3 needs every review suggestion decided, and accepted ones applied."""
+    path = project_dir / "design" / "review.json"
+    if not path.exists():
+        return []
+    suggestions = json.loads(path.read_text(encoding="utf-8")).get("suggestions", [])
+    open_ = [s["id"] for s in suggestions if s.get("status") == "open"]
+    pending = [s["id"] for s in suggestions if s.get("status") == "accepted"]
+    out = []
+    if open_:
+        out.append(f"undecided review suggestions: {', '.join(open_)}")
+    if pending:
+        out.append(f"accepted suggestions not applied yet: {', '.join(pending)}")
+    return out
+
+
+# Extra approval conditions beyond required files (read artefacts directly, no flow imports).
+GATE_CHECKS: dict[Phase, Callable[[Path], list[str]]] = {
+    Phase.P3: _p3_blockers,
 }
 
 
@@ -97,8 +121,17 @@ class Orchestrator:
         """Artefacts that must exist before `phase` can be approved."""
         return [f for f in REQUIRED_ARTEFACTS.get(phase, []) if not (self.project_dir / f).exists()]
 
+    def blockers(self, phase: Phase) -> list[str]:
+        """Everything that prevents approving `phase` (missing files, gate checks)."""
+        out = []
+        if missing := self.missing_artefacts(phase):
+            out.append(f"missing {', '.join(missing)}")
+        if check := GATE_CHECKS.get(phase):
+            out += check(self.project_dir)
+        return out
+
     def can_approve(self, phase: Phase) -> bool:
-        return phase == self.current_phase and not self.missing_artefacts(phase)
+        return phase == self.current_phase and not self.blockers(phase)
 
     # ---- transitions ---------------------------------------------------
     def approve(self, phase: Phase) -> None:
@@ -107,8 +140,8 @@ class Orchestrator:
                 f"Cannot approve {phase.value}: current phase is "
                 f"{self.current_phase.value if self.current_phase else 'none (all approved)'}"
             )
-        if missing := self.missing_artefacts(phase):
-            raise PhaseError(f"Cannot approve {phase.value}: missing {', '.join(missing)}")
+        if blockers := self.blockers(phase):
+            raise PhaseError(f"Cannot approve {phase.value}: {'; '.join(blockers)}")
         self.statuses[phase] = PhaseStatus.APPROVED
         self.save()
 

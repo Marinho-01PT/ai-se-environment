@@ -27,6 +27,7 @@ from core import (  # noqa: E402
     design_store,
     requirements_flow,
     requirements_store,
+    review_flow,
     traceability,
 )
 from core.config import get_settings  # noqa: E402
@@ -61,7 +62,7 @@ def show_flash() -> None:
 
 
 def run_step(first_label: str, step: Callable, *args) -> None:
-    """Run a P1/P2 workflow step with a live status line; errors become st.error, never tracebacks."""
+    """Run a workflow step with a live status line; errors become st.error, never tracebacks."""
     with st.status(first_label, expanded=False) as status:
         try:
             result = step(project_dir, *args, progress=lambda m: status.update(label=m))
@@ -79,7 +80,10 @@ def run_step(first_label: str, step: Callable, *args) -> None:
 
 
 def show_step_result(result) -> None:
-    phase = "P2" if isinstance(result, design_flow.StepResult) else "P1"
+    if isinstance(result, review_flow.ReviewDocument):
+        flash("success", f"Review written: {len(result.suggestions)} suggestion(s).")
+        return
+    phase = result.phase if isinstance(result, design_flow.StepResult) else "P1"
     if result.reopened:
         flash("warning", f"{phase} was approved and has been reopened (later phases reset to draft).")
     if getattr(result, "document", None) is not None:
@@ -152,10 +156,10 @@ current = orch.current_phase
 
 
 def approve_button(phase: Phase, key: str) -> None:
-    missing = orch.missing_artefacts(phase)
+    blockers = orch.blockers(phase)
     if st.button(f"Approve {phase.value} ({phase.title})", type="primary", key=key,
                  disabled=not orch.can_approve(phase),
-                 help=f"Missing: {', '.join(missing)}" if missing else None):
+                 help=f"Blocked: {'; '.join(blockers)}" if blockers else None):
         try:
             orch.approve(phase)
             flash("success", f"{phase.value} approved.")
@@ -183,12 +187,15 @@ show_flash()
 
 p1_approved = orch.status(Phase.P1) is PhaseStatus.APPROVED
 p2_approved = orch.status(Phase.P2) is PhaseStatus.APPROVED
+p3_approved = orch.status(Phase.P3) is PhaseStatus.APPROVED
+review = review_flow.sync_applied(project_dir)   # also catches a retried apply call
 state = requirements_flow.p1_state(project_dir)
 doc = requirements_store.load_document(project_dir)
 p2 = design_flow.p2_state(project_dir)
 design_doc = design_store.load_document(project_dir)
-# The chat works on P1 until the requirements are approved, then on the design (P2).
-focus = Phase.P2 if p1_approved else Phase.P1
+# The chat works on P1 until the requirements are approved, then on the design (P2), and
+# on the design refinement (P3) once the design is approved.
+focus = Phase.P3 if p2_approved else Phase.P2 if p1_approved else Phase.P1
 
 chat_col, tabs_col = st.columns([2, 3])
 
@@ -264,10 +271,36 @@ def chat_p2() -> None:
         P2State.READY_TO_GENERATE: "Add more feedback…",
         P2State.HAS_DESIGN: "Give feedback to revise the design…",
     }[p2]
-    if p2_approved:
-        st.caption("P2 is approved. Use 'Regenerate' or 'Edit' in the Design tab to reopen it.")
-    if prompt := st.chat_input(placeholder, disabled=p2_approved, key="chat_P2"):
+    if prompt := st.chat_input(placeholder, key="chat_P2"):
         run_step(design_flow.STATUS_GENERATING, design_flow.submit_message, prompt)
+
+
+def chat_p3() -> None:
+    if p2 is P2State.READY_TO_GENERATE:
+        line = "⚠️ Your last design input has not been processed yet."
+    elif review is None:
+        line = "🟢 Design approved. Run the design review to get improvement suggestions."
+    elif review.count("open"):
+        line = f"📝 {review.count('open')} review suggestion(s) to decide in Design → Review."
+    elif review.count("accepted"):
+        line = f"🛠️ {review.count('accepted')} accepted suggestion(s) to apply in Design → Review."
+    else:
+        line = ("✅ All review suggestions handled."
+                + (" P3 approved." if p3_approved else " Approve P3 or run another review."))
+    st.caption(line)
+    show_history()
+
+    if p2 is P2State.READY_TO_GENERATE:
+        if st.button("Retry", type="primary"):
+            run_step(design_flow.STATUS_REGENERATING, design_flow.retry)
+    elif review is None or review_flow.is_outdated(project_dir):
+        if st.button("Run design review", type="primary", key="review_chat"):
+            run_step(review_flow.STATUS_CHECKING, review_flow.run_review)
+    if p3_approved:
+        st.caption("P3 is approved. Revising the design reopens P3.")
+    if prompt := st.chat_input("Give feedback to refine the design…", disabled=p3_approved,
+                               key="chat_P3"):
+        run_step(design_flow.STATUS_REGENERATING, design_flow.submit_message, prompt)
 
 
 def show_history() -> None:
@@ -281,10 +314,83 @@ with chat_col:
     if p1_approved:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
-    if focus is Phase.P1:
-        chat_p1()
-    else:
-        chat_p2()
+    {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3}[focus]()
+
+SEVERITY_ICON = {"high": "🔴", "medium": "🟠", "low": "🟡"}
+DECISIONS = {"open": "Undecided", "accepted": "Accept", "rejected": "Reject"}
+
+
+def review_panel() -> None:
+    if not p2_approved:
+        st.info("Approve the design (P2) first. P3 then reviews it and suggests improvements.")
+        return
+    if review is None:
+        st.info("No review yet. The review runs free automatic checks plus one LLM call.")
+        if st.button("Run design review", type="primary", key="review_tab_first"):
+            run_step(review_flow.STATUS_CHECKING, review_flow.run_review)
+        return
+
+    st.caption(
+        f"Review of design revision {review.design_revision} · {review.count('open')} undecided · "
+        f"{review.count('accepted')} accepted · {review.count('rejected')} rejected · "
+        f"{review.count('applied')} applied")
+    if review_flow.is_outdated(project_dir):
+        st.warning(f"The design changed since this review (now revision {design_doc.revision}). "
+                   "Run a new review to check the changes.")
+    st.markdown(f"**Assessment:** {review.assessment}")
+    if not review.suggestions:
+        st.success("No suggestions. The design looks good.")
+
+    for s in review.suggestions:
+        with st.container(border=True):
+            source = "automatic check" if s.source == "check" else "LLM review"
+            st.markdown(f"**{s.id} · {SEVERITY_ICON[s.severity]} {s.title}**  \n"
+                        f"<small>{s.category} · {source} · affects {', '.join(s.affects)}"
+                        + (f" · {', '.join(s.req_ids)}" if s.req_ids else "") + "</small>",
+                        unsafe_allow_html=True)
+            if s.source == "review":
+                st.markdown(s.rationale)
+            st.markdown(f"**Proposed change:** {s.proposed_change}")
+            if s.status == "applied":
+                st.success(f"Applied in design revision {s.applied_in}.")
+                continue
+            choice = st.radio("Decision", list(DECISIONS), format_func=DECISIONS.get,
+                              index=list(DECISIONS).index(s.status), horizontal=True,
+                              key=f"decision::{s.id}::{review.created_at}",
+                              label_visibility="collapsed")
+            if choice != s.status:
+                review_flow.decide(project_dir, s.id, choice)
+                st.rerun()
+
+    accepted = review.count("accepted")
+    note = st.text_input("Optional note for the architect when applying",
+                         key=f"apply_note::{review.created_at}")
+    c1, c2 = st.columns(2)
+    if c1.button(f"Apply {accepted} accepted suggestion(s)", type="primary", disabled=not accepted):
+        run_step(review_flow.STATUS_APPLYING, review_flow.apply_accepted, note)
+    if c2.button("Run new review", key="review_tab_again"):
+        run_step(review_flow.STATUS_CHECKING, review_flow.run_review)
+    if current is Phase.P3:
+        approve_button(Phase.P3, key="approve_review_tab")
+
+
+def history_panel() -> None:
+    revisions = design_store.list_revisions(project_dir)
+    if len(revisions) < 2:
+        st.info("The comparison appears once there are at least two design revisions.")
+        return
+    c1, c2 = st.columns(2)
+    old = c1.selectbox("From revision", revisions, index=len(revisions) - 2, key="diff_old")
+    new = c2.selectbox("To revision", revisions, index=len(revisions) - 1, key="diff_new")
+    for kind in DIAGRAM_KINDS:
+        diff = design_store.diff_revisions(project_dir, old, new, kind)
+        with st.expander(f"{DIAGRAM_TITLES[kind]}" + (" · changed" if diff else " · unchanged"),
+                         expanded=bool(diff)):
+            if diff:
+                st.code(diff, language="diff")
+            else:
+                st.caption("No changes.")
+
 
 def design_tab() -> None:
     if design_doc is None:
@@ -306,12 +412,17 @@ def design_tab() -> None:
             st.markdown("\n".join(f"- {w}" for w in warnings))
 
     if p2_approved:
-        st.success("P2 approved. Saving edits or regenerating will reopen P2 and reset later "
-                   "phases to draft.")
+        st.success("P2 approved. Edits and regeneration are now P3 refinement"
+                   + (" and will reopen P3." if p3_approved else "."))
     elif current is Phase.P2:
         approve_button(Phase.P2, key="approve_design_tab")
 
-    view, trace, edit, regen = st.tabs(["Diagrams", "Trace", "Edit", "Regenerate"])
+    view, trace, review_tab, history, edit, regen = st.tabs(
+        ["Diagrams", "Trace", "Review", "History", "Edit", "Regenerate"])
+    with review_tab:
+        review_panel()
+    with history:
+        history_panel()
     with view:
         kind = st.radio("Diagram", DIAGRAM_KINDS, format_func=DIAGRAM_TITLES.get,
                         horizontal=True, key=f"diagram_view::{selected}")

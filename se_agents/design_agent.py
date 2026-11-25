@@ -253,7 +253,7 @@ class DesignInput:
     feedback: list[str] = field(default_factory=list)         # pending feedback to apply now
 
 
-def _spec_for_prompt(spec: RequirementsReply) -> dict:
+def spec_for_prompt(spec: RequirementsReply) -> dict:
     """The parts of the specification the architect needs (rationales omitted)."""
     return {
         "summary": spec.summary,
@@ -275,7 +275,7 @@ def _spec_for_prompt(spec: RequirementsReply) -> dict:
 def build_prompt(inp: DesignInput) -> str:
     parts = [
         f"## Approved requirements (revision {inp.requirements_revision})",
-        json.dumps(_spec_for_prompt(inp.spec), indent=2),
+        json.dumps(spec_for_prompt(inp.spec), indent=2),
     ]
     if inp.guidance:
         parts.append("## Developer guidance for the design")

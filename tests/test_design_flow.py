@@ -22,7 +22,7 @@ def approved(project):
 
 
 def p2_kinds(project):
-    return [m.kind for m in conversation.load(project) if m.phase == "P2"]
+    return [m.kind for m in conversation.load(project) if m.phase in ("P2", "P3")]
 
 
 def test_generation_requires_approved_requirements(project, fake_llm):
@@ -109,26 +109,42 @@ def test_feedback_regenerates_with_current_design(approved, fake_llm):
     assert "Add a RecurrenceService" not in fake_llm.prompts[2].split("## Developer feedback")[1]
 
 
-def test_regenerating_an_approved_design_reopens_p2(approved, fake_llm):
+def test_regenerating_reopens_nothing_while_p2_is_draft(approved, fake_llm):
     fake_llm.script(design_reply(), design_reply())
     flow.generate_design(approved)
+    assert flow.active_phase(approved) is Phase.P2
+    result = flow.regenerate_with_feedback(approved, "Show the delete flow")
+    assert result.phase == "P2" and not result.reopened
+
+
+def test_after_p2_approval_changes_are_p3_refinement(approved, fake_llm):
+    fake_llm.script(design_reply(), design_reply(), design_reply())
+    flow.generate_design(approved)
     Orchestrator(approved).approve(Phase.P2)
+    assert flow.active_phase(approved) is Phase.P3
 
     result = flow.regenerate_with_feedback(approved, "Show the delete flow")
-    assert result.reopened
+    assert result.phase == "P3" and not result.reopened      # P3 was still a draft
+    assert [m.phase for m in conversation.load(approved)][-2:] == ["P3", "P3"]
+    assert Orchestrator(approved).status(Phase.P2) is PhaseStatus.APPROVED
+
+    (approved / "design" / "review.json").write_text('{"suggestions": []}')
+    Orchestrator(approved).approve(Phase.P3)
+    result = flow.regenerate_with_feedback(approved, "Rename Task")
     orch = Orchestrator(approved)
-    assert orch.status(Phase.P1) is PhaseStatus.APPROVED
-    assert orch.status(Phase.P2) is PhaseStatus.DRAFT
+    assert result.reopened
+    assert orch.status(Phase.P2) is PhaseStatus.APPROVED
+    assert orch.status(Phase.P3) is PhaseStatus.DRAFT
 
 
-def test_valid_manual_edit_is_saved_and_reopens(approved, fake_llm):
+def test_valid_manual_edit_is_saved(approved, fake_llm):
     fake_llm.script(design_reply())
     flow.generate_design(approved)
     Orchestrator(approved).approve(Phase.P2)
 
     edited = CLASS_DIAGRAM.replace("+bool done", "+bool done\n    +datetime due")
     result = flow.save_diagram_edit(approved, "class", edited)
-    assert result.reopened and result.design.revision == 2 and result.design.source == "edit"
+    assert result.phase == "P3" and result.design.revision == 2 and result.design.source == "edit"
     assert "+datetime due" in (approved / "design" / "class.mmd").read_text(encoding="utf-8")
     assert p2_kinds(approved)[-1] == "edit"
     assert design_store.consistency_warnings(approved, None) == []

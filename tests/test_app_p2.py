@@ -46,7 +46,7 @@ def test_generate_design_and_approve_p2(app, fake_llm, project_dir):
     next(b for b in app.button if b.key == "approve_design_tab").click().run()
     assert not app.exception
     assert Orchestrator(project_dir).status(Phase.P2) is PhaseStatus.APPROVED
-    assert app.chat_input[0].disabled
+    assert any("Chat · P3" in s.value for s in app.subheader)   # refinement starts
 
 
 def test_guidance_in_chat_starts_generation(app, fake_llm):

@@ -39,6 +39,10 @@ core/design_flow.py    P2 workflow (UI-agnostic): generate design (+ guidance), 
                        with feedback, retry, save a manually edited diagram
 core/design_store.py   design/*.mmd (diagrams, source of truth) + design/design.json (trace)
 se_agents/design_agent.py  P2 models (DesignReply), consistency checks, instructions, prompt
+core/review_flow.py    P3 workflow: review (lint + LLM) -> decide per suggestion -> apply
+                       accepted ones in one design-agent call; design/review.json
+se_agents/design_review_agent.py  P3 review models (ReviewReply), instructions, prompt
+tools/design_lint.py   deterministic cross-diagram checks (no LLM)
 tools/diagram_render.py    Mermaid syntax check, class-diagram parser, HTML rendering
 tools/file_io.py       sandboxed read/write relative to the project dir (SandboxError)
 core/artefact_store.py create/list projects, read/write artefacts under workspace/<project>/
@@ -55,7 +59,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - The current phase is the first phase that is not yet approved. Only the current phase can be approved.
 - `reopen(phase)` sets that phase and every later phase back to `draft`. It is used for refinement (P3) and for change propagation (P7).
 - State lives in `workspace/<project>/state.json`. Writes go through the orchestrator only.
-- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`.
+- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied).
 - Changing an approved phase's artefacts (by editing or regenerating) reopens that phase, which resets every later phase to draft.
 
 ### P1 Requirements
@@ -93,7 +97,15 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
   - Trace problems after an edit, or after the requirements changed, are shown as warnings (`design_store.consistency_warnings`), not blocked. `design_flow.is_stale` compares `requirements_revision` with the current requirements revision.
 - **Flow:** `generate_design`, `regenerate_with_feedback`, `submit_message` (routed by `p2_state`), `retry`, `save_diagram_edit`. Same error/retry pattern as P1. Once P1 is approved, the chat column works on P2.
 - **Rendering:** `render_html` loads Mermaid 11 from the jsDelivr CDN in the browser (offline: only the source is shown) and waits until the frame is visible, because Streamlit lays out hidden tabs at 0 px.
-- **P3** will reuse the same agent and `regenerate_with_feedback`; it is not wired up yet.
+- **Active design phase** (`design_flow.active_phase`): design changes belong to P2 until P2 is approved, then to P3. Messages get that phase, and a change reopens that phase if it was approved (P2 stays approved during refinement).
+- **History:** every design revision is copied to `design/history/rev-NNN/` (`design_store.list_revisions`, `diff_revisions`); designs from before the history get their current revision saved on the next change.
+
+### P3 Design refinement
+- **Review** (`core/review_flow.run_review`, needs P2 approved): `tools/design_lint.py` runs free deterministic checks (sequence message → method declared on the receiving class, sequence participants are classes, isolated classes, untraced classes), then `se_agents/design_review_agent.py` makes one LLM call (`ReviewReply`: assessment + at most 8 suggestions with category, severity, proposed change). The lint findings go into the prompt so the model doesn't repeat them.
+- Suggestions `S-01`… are stored in `design/review.json` (`ReviewDocument`), sorted by severity, each with `source` "check" or "review" and `status` open/accepted/rejected/applied.
+- **Decide** (`decide`, no LLM): accept or reject each suggestion. **Apply** (`apply_accepted`): one design-agent call through `design_flow.regenerate_with_feedback` with all accepted suggestions; the feedback message carries their ids in `payload.suggestions`, and `sync_applied` marks them applied once a design revision follows (also after a retried call). Ids restart per review, so only feedback after the latest review counts.
+- **Gate:** `REQUIRED_ARTEFACTS[P3] = design/review.json` plus `GATE_CHECKS[P3]` (no undecided and no accepted-but-unapplied suggestions). `Orchestrator.blockers(phase)` lists everything that blocks approval. A review older than the current design is only a warning (`is_outdated`).
+- Free chat feedback in P3 also revises the design (phase "P3").
 
 ### LLM layer (`core/llm.py`)
 - **Setup:** `configure_llm()` creates an `AsyncOpenAI` client for OpenRouter and registers it with the SDK as the default client. It also selects the `chat_completions` API and disables tracing.
@@ -116,7 +128,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - Never commit `.env` or API keys. Read every setting through `core.config.get_settings()`. Never call `os.getenv` anywhere else.
 - Never hard-code the model name. Use `Settings.model`.
 - Never call `Runner.run` or the OpenAI client directly. Go through `core.llm`.
-- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py`, `tests/test_app_p2.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`.
+- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py`, `test_app_p2.py`, `test_app_p3.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`.
 - Workflow logic belongs in `core/*_flow.py`, never in `app/main.py`. The UI only calls flow functions and displays the results.
 - Agents write only inside `workspace/<project>/`, and they write through `tools/file_io` / `core/artefact_store`.
 - Diagrams are Mermaid source in `.mmd` files. Keep them parseable, since P7 drift detection relies on that.

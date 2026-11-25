@@ -84,4 +84,6 @@ def test_approve_p1_from_requirements_tab(app, fake_llm):
     next(b for b in app.button if b.key == "approve_tab").click().run()
     assert not app.exception
     assert any("P1 approved" in s.value for s in app.success)
-    assert app.chat_input[0].disabled
+    # the chat now works on the design (P2)
+    assert any("Chat · P2" in s.value for s in app.subheader)
+    assert "design" in app.chat_input[0].placeholder

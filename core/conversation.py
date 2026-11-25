@@ -23,7 +23,9 @@ Kind = Literal[
     "note",          # user: extra information outside a question round
     "feedback",      # user: regeneration feedback
     "requirements",  # assistant: payload = {"revision": int, ...}
-    "edit",          # user: manual edit of requirements.md saved
+    "edit",          # user: manual edit of requirements.md / a design diagram saved
+    "request",       # user (P2): generate the design, payload = {"guidance": str|None}
+    "design",        # assistant (P2): payload = {"revision": int}
 ]
 
 

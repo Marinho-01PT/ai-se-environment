@@ -44,6 +44,8 @@ PHASES: list[Phase] = list(Phase)
 # Approval gate: files (relative to the project dir) that must exist before approving.
 REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
     Phase.P1: ["requirements.json", "requirements.md"],
+    Phase.P2: ["design/design.json", "design/use_case.mmd", "design/class.mmd",
+               "design/sequence.mmd", "design/deployment.mmd"],
 }
 
 

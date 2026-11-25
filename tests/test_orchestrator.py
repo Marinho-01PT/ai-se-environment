@@ -2,13 +2,16 @@ import json
 
 import pytest
 
-from core.orchestrator import PHASES, Orchestrator, Phase, PhaseError, PhaseStatus
+from core.orchestrator import PHASES, REQUIRED_ARTEFACTS, Orchestrator, Phase, PhaseError, PhaseStatus
 
 
 def make_artefacts(project_dir):
     """Create the files the approval gate requires (content irrelevant here)."""
-    for name in ("requirements.json", "requirements.md"):
-        (project_dir / name).write_text("{}")
+    for names in REQUIRED_ARTEFACTS.values():
+        for name in names:
+            path = project_dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("{}")
 
 
 def test_new_project_starts_all_draft(tmp_path):

@@ -18,14 +18,30 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import streamlit as st  # noqa: E402
+import streamlit.components.v1 as components  # noqa: E402
 
-from core import artefact_store, conversation, requirements_flow, requirements_store  # noqa: E402
+from core import (  # noqa: E402
+    artefact_store,
+    conversation,
+    design_flow,
+    design_store,
+    requirements_flow,
+    requirements_store,
+    traceability,
+)
 from core.config import get_settings  # noqa: E402
+from core.design_flow import P2State  # noqa: E402
 from core.llm import LLMError  # noqa: E402
 from core.orchestrator import PHASES, Orchestrator, Phase, PhaseError, PhaseStatus  # noqa: E402
 from core.requirements_flow import P1State  # noqa: E402
 from core.requirements_store import RequirementsParseError  # noqa: E402
 from se_agents.requirements_agent import MAX_QUESTION_ROUNDS, QuestionsReply  # noqa: E402
+from tools.diagram_render import (  # noqa: E402
+    DIAGRAM_KINDS,
+    DIAGRAM_TITLES,
+    DiagramError,
+    render_html,
+)
 
 log = logging.getLogger("aise.app")
 
@@ -45,7 +61,7 @@ def show_flash() -> None:
 
 
 def run_step(first_label: str, step: Callable, *args) -> None:
-    """Run a P1 workflow step with a live status line; errors become st.error, never tracebacks."""
+    """Run a P1/P2 workflow step with a live status line; errors become st.error, never tracebacks."""
     with st.status(first_label, expanded=False) as status:
         try:
             result = step(project_dir, *args, progress=lambda m: status.update(label=m))
@@ -53,16 +69,23 @@ def run_step(first_label: str, step: Callable, *args) -> None:
             status.update(label="The agent call failed", state="error")
             flash("error", exc.user_message)
         except Exception as exc:  # noqa: BLE001 - shown to the user, logged with traceback
-            log.exception("P1 step failed")
+            log.exception("Workflow step failed")
             status.update(label="Unexpected error", state="error")
             flash("error", f"Unexpected error: {exc}")
         else:
             status.update(label="Done", state="complete")
-            if result.reopened:
-                flash("warning", "P1 was approved and has been reopened (later phases reset to draft).")
-            if result.document is not None:
-                flash("success", f"Requirements revision {result.document.revision} written.")
+            show_step_result(result)
     st.rerun()
+
+
+def show_step_result(result) -> None:
+    phase = "P2" if isinstance(result, design_flow.StepResult) else "P1"
+    if result.reopened:
+        flash("warning", f"{phase} was approved and has been reopened (later phases reset to draft).")
+    if getattr(result, "document", None) is not None:
+        flash("success", f"Requirements revision {result.document.revision} written.")
+    if getattr(result, "design", None) is not None:
+        flash("success", f"Design revision {result.design.revision} written.")
 
 
 def strip_comments(md: str) -> str:
@@ -83,7 +106,9 @@ def render_message(m: conversation.Message) -> None:
         if m.kind == "questions":
             render_questions(QuestionsReply.model_validate(m.payload))
         elif m.kind == "feedback":
-            st.markdown(f"**Feedback:** {m.text}")
+            st.markdown(f"**{'Design feedback' if m.phase == 'P2' else 'Feedback'}:** {m.text}")
+        elif m.kind == "request":
+            st.markdown(f"**Design request:** {m.text}")
         elif m.kind == "edit":
             st.caption(m.text)
         else:
@@ -157,13 +182,18 @@ st.caption(f"Current phase: {f'{current.value} {current.title}' if current else 
 show_flash()
 
 p1_approved = orch.status(Phase.P1) is PhaseStatus.APPROVED
+p2_approved = orch.status(Phase.P2) is PhaseStatus.APPROVED
 state = requirements_flow.p1_state(project_dir)
 doc = requirements_store.load_document(project_dir)
+p2 = design_flow.p2_state(project_dir)
+design_doc = design_store.load_document(project_dir)
+# The chat works on P1 until the requirements are approved, then on the design (P2).
+focus = Phase.P2 if p1_approved else Phase.P1
 
 chat_col, tabs_col = st.columns([2, 3])
 
-with chat_col:
-    st.subheader("Chat · P1 Requirements")
+
+def chat_p1() -> None:
     status_line = {
         P1State.NEEDS_DESCRIPTION: "🟢 Waiting for your system description.",
         P1State.AWAITING_ANSWERS: (
@@ -175,11 +205,7 @@ with chat_col:
             + (" P1 approved." if p1_approved else " Review them in the Requirements tab.")),
     }[state]
     st.caption(status_line)
-
-    history = st.container(height=520)
-    with history:
-        for message in conversation.load(project_dir):
-            render_message(message)
+    show_history()
 
     if state is P1State.AWAITING_ANSWERS:
         pending = requirements_flow.pending_questions(project_dir)
@@ -212,14 +238,156 @@ with chat_col:
         P1State.READY_TO_GENERATE: "Add more information…",
         P1State.HAS_REQUIREMENTS: "Give feedback to regenerate the requirements…",
     }[state]
+    if prompt := st.chat_input(placeholder, key="chat_P1"):
+        run_step(requirements_flow.STATUS_ANALYSING, requirements_flow.submit_message, prompt)
+
+
+def chat_p2() -> None:
+    status_line = {
+        P2State.NEEDS_DESIGN: ("🟢 Requirements approved. Click 'Generate design', or type "
+                               "guidance for the architect first (e.g. 'use FastAPI and SQLite')."),
+        P2State.READY_TO_GENERATE: "⚠️ Your last design input has not been processed yet.",
+        P2State.HAS_DESIGN: (
+            f"✅ Design revision {design_doc.revision if design_doc else '?'} ready."
+            + (" P2 approved." if p2_approved else " Review it in the Design tab.")),
+    }[p2]
+    st.caption(status_line)
+    show_history()
+
+    if p2 is P2State.NEEDS_DESIGN and st.button("Generate design", type="primary"):
+        run_step(design_flow.STATUS_GENERATING, design_flow.generate_design)
+    if p2 is P2State.READY_TO_GENERATE and st.button("Retry", type="primary"):
+        run_step(design_flow.STATUS_GENERATING, design_flow.retry)
+
+    placeholder = {
+        P2State.NEEDS_DESIGN: "Optional guidance for the design, then Enter to generate…",
+        P2State.READY_TO_GENERATE: "Add more feedback…",
+        P2State.HAS_DESIGN: "Give feedback to revise the design…",
+    }[p2]
+    if p2_approved:
+        st.caption("P2 is approved. Use 'Regenerate' or 'Edit' in the Design tab to reopen it.")
+    if prompt := st.chat_input(placeholder, disabled=p2_approved, key="chat_P2"):
+        run_step(design_flow.STATUS_GENERATING, design_flow.submit_message, prompt)
+
+
+def show_history() -> None:
+    with st.container(height=520):
+        for message in conversation.load(project_dir):
+            render_message(message)
+
+
+with chat_col:
+    st.subheader(f"Chat · {focus.value} {focus.title}")
     if p1_approved:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
-    if prompt := st.chat_input(placeholder, disabled=p1_approved):
-        run_step(requirements_flow.STATUS_ANALYSING, requirements_flow.submit_message, prompt)
+    if focus is Phase.P1:
+        chat_p1()
+    else:
+        chat_p2()
+
+def design_tab() -> None:
+    if design_doc is None:
+        st.info("Approve the requirements (P1) first; the design is generated from them."
+                if not p1_approved else
+                "No design yet. Click 'Generate design' in the chat (optionally type guidance first).")
+        return
+    diagrams = design_store.read_diagrams(project_dir)
+    st.caption(
+        f"Revision {design_doc.revision} · based on requirements revision "
+        f"{design_doc.requirements_revision} · {len(design_doc.use_cases)} use cases · "
+        f"{len(design_doc.classes)} classes · last change by {design_doc.source}")
+    st.markdown(design_doc.summary)
+    if design_flow.is_stale(project_dir):
+        st.warning(f"The requirements changed after this design was made (now revision "
+                   f"{doc.revision}). Regenerate the design so it reflects them.")
+    if warnings := design_store.consistency_warnings(project_dir, doc.spec if doc else None):
+        with st.expander(f"⚠️ {len(warnings)} consistency warning(s)", expanded=True):
+            st.markdown("\n".join(f"- {w}" for w in warnings))
+
+    if p2_approved:
+        st.success("P2 approved. Saving edits or regenerating will reopen P2 and reset later "
+                   "phases to draft.")
+    elif current is Phase.P2:
+        approve_button(Phase.P2, key="approve_design_tab")
+
+    view, trace, edit, regen = st.tabs(["Diagrams", "Trace", "Edit", "Regenerate"])
+    with view:
+        kind = st.radio("Diagram", DIAGRAM_KINDS, format_func=DIAGRAM_TITLES.get,
+                        horizontal=True, key=f"diagram_view::{selected}")
+        source = diagrams.get(kind) or ""
+        components.html(render_html(source), height=540, scrolling=True)
+        with st.expander("Mermaid source"):
+            st.code(source, language="text")
+        st.download_button(f"Download {kind}.mmd", source, file_name=f"{kind}.mmd",
+                           mime="text/plain", key=f"download_mmd::{kind}")
+
+    with trace:
+        st.markdown("**Use cases**")
+        st.dataframe([{"Use case": uc.id, "Name": uc.name, "Actors": ", ".join(uc.actors),
+                       "Requirements": ", ".join(uc.req_ids)} for uc in design_doc.use_cases],
+                     hide_index=True, use_container_width=True)
+        st.markdown("**Classes**")
+        st.dataframe([{"Class": c.name, "Responsibility": c.responsibility,
+                       "Requirements": ", ".join(c.req_ids)} for c in design_doc.classes],
+                     hide_index=True, use_container_width=True)
+
+    with edit:
+        edit_kind = st.selectbox("Diagram to edit", DIAGRAM_KINDS, format_func=DIAGRAM_TITLES.get,
+                                 key=f"diagram_edit_kind::{selected}")
+        original = diagrams.get(edit_kind) or ""
+        st.caption("Plain Mermaid source. It is syntax-checked before saving. Keep use case ids "
+                   "(UC-01…) in the labels and class names in sync with the Trace tab.")
+        edited = st.text_area(f"design/{edit_kind}.mmd", original, height=420,
+                              key=f"mmd_edit::{selected}::{edit_kind}::{design_doc.revision}",
+                              label_visibility="collapsed")
+        if st.button("Save diagram", type="primary", disabled=edited == original):
+            try:
+                result = design_flow.save_diagram_edit(project_dir, edit_kind, edited)
+            except DiagramError as exc:
+                st.error("Not saved. The Mermaid check found problems:\n"
+                         + "\n".join(f"- {p}" for p in exc.problems))
+            except Exception as exc:  # noqa: BLE001
+                log.exception("Saving diagram failed")
+                st.error(f"Not saved. Unexpected error: {exc}")
+            else:
+                show_step_result(result)
+                st.rerun()
+
+    with regen:
+        with st.form("regenerate_design", clear_on_submit=False):
+            feedback = st.text_area(
+                "Feedback for the architect",
+                placeholder="e.g. Split EventService into EventService and RecurrenceService; "
+                            "show the delete flow in the sequence diagram.")
+            go = st.form_submit_button("Regenerate design", type="primary")
+        if go:
+            if not feedback.strip():
+                st.warning("Please describe what should change.")
+            else:
+                run_step(design_flow.STATUS_REGENERATING, design_flow.regenerate_with_feedback,
+                         feedback)
+
+
+def traceability_tab() -> None:
+    if doc is None:
+        st.info("No requirements yet.")
+        return
+    rows = traceability.requirement_matrix(doc.spec, design_doc)
+    if design_doc is None:
+        st.caption("Use cases and classes appear here once the design (P2) exists.")
+    else:
+        uncovered = [r.req_id for r in rows if r.kind == "functional" and not r.use_cases]
+        traced = sum(1 for r in rows if r.covered)
+        st.caption(f"{traced}/{len(rows)} requirements traced to the design"
+                   + (f" · not covered by a use case: {', '.join(uncovered)}" if uncovered else ""))
+    st.dataframe([{"Requirement": r.req_id, "Title": r.title,
+                   "Use cases": ", ".join(r.use_cases), "Classes": ", ".join(r.classes)}
+                  for r in rows], hide_index=True, use_container_width=True)
+
 
 with tabs_col:
-    tab_names = ["Requirements", "Design", "Code", "Tests", "Deployment", "Traceability"]
+    tab_names =["Requirements", "Design", "Code", "Tests", "Deployment", "Traceability"]
     tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
     with tabs["Requirements"]:
@@ -286,6 +454,12 @@ with tabs_col:
                         run_step(requirements_flow.STATUS_REGENERATING,
                                  requirements_flow.regenerate_with_feedback, feedback)
 
-    for name in tab_names[1:]:
+    with tabs["Design"]:
+        design_tab()
+
+    with tabs["Traceability"]:
+        traceability_tab()
+
+    for name in ("Code", "Tests", "Deployment"):
         with tabs[name]:
             st.info(f"{name} artefacts will appear here.")

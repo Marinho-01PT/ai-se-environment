@@ -2,7 +2,7 @@
 
 An AI-assisted software engineering environment. LLM agents guide a developer through seven phases: requirements, UML design, design refinement, code generation, testing, deployment and maintenance. The developer approves each phase before the next one starts.
 
-> Status: P1 (requirements), P2 (UML design as Mermaid diagrams) and P3 (design review and refinement) work end to end. P4–P7 are not implemented yet.
+> Status: P1 (requirements), P2 (UML design as Mermaid diagrams) P3 (design review and refinement) and P4 (Python code generation) work end to end. P5–P7 are not implemented yet.
 
 ## Requirements
 - Python 3.12

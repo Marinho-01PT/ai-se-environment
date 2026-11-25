@@ -48,6 +48,7 @@ REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
     Phase.P2: ["design/design.json", "design/use_case.mmd", "design/class.mmd",
                "design/sequence.mmd", "design/deployment.mmd"],
     Phase.P3: ["design/review.json"],
+    Phase.P4: ["codegen.json"],
 }
 
 
@@ -67,9 +68,24 @@ def _p3_blockers(project_dir: Path) -> list[str]:
     return out
 
 
+def _p4_blockers(project_dir: Path) -> list[str]:
+    """P4 needs every planned file generated and a clean static check."""
+    path = project_dir / "codegen.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out = []
+    if pending := [f["path"] for f in data.get("files", []) if f.get("status") == "pending"]:
+        out.append(f"{len(pending)} planned file(s) not generated yet")
+    if problems := data.get("problems", []):
+        out.append(f"{len(problems)} static check problem(s)")
+    return out
+
+
 # Extra approval conditions beyond required files (read artefacts directly, no flow imports).
 GATE_CHECKS: dict[Phase, Callable[[Path], list[str]]] = {
     Phase.P3: _p3_blockers,
+    Phase.P4: _p4_blockers,
 }
 
 

@@ -22,6 +22,8 @@ import streamlit.components.v1 as components  # noqa: E402
 
 from core import (  # noqa: E402
     artefact_store,
+    code_flow,
+    code_store,
     conversation,
     design_flow,
     design_store,
@@ -83,13 +85,22 @@ def show_step_result(result) -> None:
     if isinstance(result, review_flow.ReviewDocument):
         flash("success", f"Review written: {len(result.suggestions)} suggestion(s).")
         return
-    phase = result.phase if isinstance(result, design_flow.StepResult) else "P1"
+    phase = getattr(result, "phase", "P1")
     if result.reopened:
         flash("warning", f"{phase} was approved and has been reopened (later phases reset to draft).")
     if getattr(result, "document", None) is not None:
         flash("success", f"Requirements revision {result.document.revision} written.")
     if getattr(result, "design", None) is not None:
         flash("success", f"Design revision {result.design.revision} written.")
+    if isinstance(result, code_flow.StepResult) and result.codegen is not None:
+        doc_ = result.codegen
+        if result.generated:
+            flash("success", f"Generated {len(result.generated)} file(s); "
+                             f"{len(doc_.pending())} pending.")
+        else:
+            flash("success", f"Code plan written: {len(doc_.plan.files)} files.")
+        if doc_.problems:
+            flash("warning", f"Static check: {len(doc_.problems)} problem(s), see the Code tab.")
 
 
 def strip_comments(md: str) -> str:
@@ -188,6 +199,9 @@ show_flash()
 p1_approved = orch.status(Phase.P1) is PhaseStatus.APPROVED
 p2_approved = orch.status(Phase.P2) is PhaseStatus.APPROVED
 p3_approved = orch.status(Phase.P3) is PhaseStatus.APPROVED
+p4_approved = orch.status(Phase.P4) is PhaseStatus.APPROVED
+p4 = code_flow.p4_state(project_dir)
+codegen = code_store.load_document(project_dir)
 review = review_flow.sync_applied(project_dir)   # also catches a retried apply call
 state = requirements_flow.p1_state(project_dir)
 doc = requirements_store.load_document(project_dir)
@@ -195,7 +209,8 @@ p2 = design_flow.p2_state(project_dir)
 design_doc = design_store.load_document(project_dir)
 # The chat works on P1 until the requirements are approved, then on the design (P2), and
 # on the design refinement (P3) once the design is approved.
-focus = Phase.P3 if p2_approved else Phase.P2 if p1_approved else Phase.P1
+focus = (Phase.P4 if p3_approved else Phase.P3 if p2_approved else
+         Phase.P2 if p1_approved else Phase.P1)
 
 chat_col, tabs_col = st.columns([2, 3])
 
@@ -303,6 +318,36 @@ def chat_p3() -> None:
         run_step(design_flow.STATUS_REGENERATING, design_flow.submit_message, prompt)
 
 
+def chat_p4() -> None:
+    line = {
+        code_flow.P4State.NEEDS_PLAN: ("🟢 Design refined. Click 'Plan the code', or type guidance "
+                                       "first (e.g. 'use pydantic for validation')."),
+        code_flow.P4State.PLAN_PENDING: "⚠️ Your last plan input has not been processed yet.",
+        code_flow.P4State.GENERATING: (
+            f"🛠️ Plan ready: {len(codegen.pending()) if codegen else '?'} file(s) still to generate "
+            "(one LLM call each)."),
+        code_flow.P4State.COMPLETE: (
+            "✅ All files generated." + (" P4 approved." if p4_approved else
+                                        " Review them in the Code tab.")),
+    }[p4]
+    st.caption(line)
+    show_history()
+    if p4 is code_flow.P4State.NEEDS_PLAN and st.button("Plan the code", type="primary"):
+        run_step(code_flow.STATUS_PLANNING, code_flow.create_plan)
+    if p4 is code_flow.P4State.PLAN_PENDING and st.button("Retry", type="primary"):
+        run_step(code_flow.STATUS_PLANNING, code_flow.retry_plan)
+    if p4 is code_flow.P4State.GENERATING and codegen:
+        n = len(codegen.pending())
+        if st.button(f"Generate {n} pending file(s)", type="primary", key="generate_chat"):
+            run_step("Generating files...", code_flow.generate_pending)
+    placeholder = ("Optional guidance for the code plan…" if p4 is code_flow.P4State.NEEDS_PLAN
+                   else "Feedback on the file plan (re-plans; unchanged files are kept)…")
+    if p4_approved:
+        st.caption("P4 is approved. Regenerating or editing a file reopens P4.")
+    if prompt := st.chat_input(placeholder, disabled=p4_approved, key="chat_P4"):
+        run_step(code_flow.STATUS_PLANNING, code_flow.submit_message, prompt)
+
+
 def show_history() -> None:
     with st.container(height=520):
         for message in conversation.load(project_dir):
@@ -314,7 +359,7 @@ with chat_col:
     if p1_approved:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
-    {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3}[focus]()
+    {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3, Phase.P4: chat_p4}[focus]()
 
 SEVERITY_ICON = {"high": "🔴", "medium": "🟠", "low": "🟡"}
 DECISIONS = {"open": "Undecided", "accepted": "Accept", "rejected": "Reject"}
@@ -480,6 +525,88 @@ def design_tab() -> None:
                          feedback)
 
 
+STATUS_ICON = {"pending": "⏳", "generated": "✅", "edited": "✏️"}
+
+
+def code_tab() -> None:
+    if codegen is None:
+        st.info("Approve the design refinement (P3) first; then plan the code in the chat."
+                if not p3_approved else "No code plan yet. Click 'Plan the code' in the chat.")
+        return
+    plan = codegen.plan
+    done = sum(1 for f in codegen.files if f.status != "pending")
+    st.caption(f"Package `{plan.package}` · {plan.framework} · {done}/{len(plan.files)} files "
+               f"generated · run from src/: `{plan.run_command}` · "
+               f"dependencies: {', '.join(plan.dependencies)}")
+    if code_flow.is_stale(project_dir):
+        st.warning(f"The design changed after the code was planned (design revision "
+                   f"{codegen.design_revision} → {design_doc.revision}). Re-plan or regenerate "
+                   "the affected files.")
+    if codegen.problems:
+        with st.expander(f"⚠️ {len(codegen.problems)} static check problem(s)", expanded=True):
+            st.markdown("\n".join(f"- {p}" for p in codegen.problems))
+    elif done:
+        st.success("Static check: no problems (syntax, planned classes, internal imports).")
+    if p4_approved:
+        st.success("P4 approved. Regenerating or editing a file reopens P4.")
+    elif current is Phase.P4:
+        approve_button(Phase.P4, key="approve_code_tab")
+
+    plan_tab, files_tab = st.tabs(["Plan", "Files"])
+    with plan_tab:
+        st.dataframe([{"": STATUS_ICON[codegen.state(f.path).status], "File": f.path,
+                       "Classes": ", ".join(f.classes), "Purpose": f.purpose,
+                       "Requirements": ", ".join(f.req_ids)} for f in plan.order()],
+                     hide_index=True, use_container_width=True)
+        if pending := codegen.pending():
+            c1, c2 = st.columns(2)
+            if c1.button(f"Generate all {len(pending)} pending", type="primary", key="gen_all"):
+                run_step("Generating files...", code_flow.generate_pending)
+            if c2.button(f"Generate next: {pending[0].split('/')[-1]}", key="gen_next"):
+                run_step("Generating file...", code_flow.generate_pending, 1)
+        st.download_button("Download src/ as zip", code_store.zip_sources(project_dir),
+                           file_name=f"{plan.package}-src.zip", mime="application/zip",
+                           disabled=not done)
+
+    with files_tab:
+        generated = [f.path for f in plan.order() if codegen.state(f.path).status != "pending"]
+        if not generated:
+            st.info("No files generated yet.")
+            return
+        path = st.selectbox("File", generated, key=f"code_file::{selected}",
+                            format_func=lambda p: f"{STATUS_ICON[codegen.state(p).status]} {p}")
+        planned = plan.file(path)
+        content = code_store.read_file(project_dir, path) or ""
+        st.caption(f"{planned.purpose} · classes: {', '.join(planned.classes) or '–'} · "
+                   f"{', '.join(planned.req_ids) or 'no requirement ids'}")
+        view, edit, regen = st.tabs(["View", "Edit", "Regenerate"])
+        with view:
+            st.code(content, language=planned.language, line_numbers=True)
+        with edit:
+            sha = codegen.state(path).sha256 or ""
+            edited = st.text_area(f"src/{path}", content, height=480,
+                                  key=f"code_edit::{path}::{sha[:12]}",
+                                  label_visibility="collapsed")
+            if st.button("Save file", type="primary", disabled=edited == content):
+                try:
+                    result = code_flow.save_file_edit(project_dir, path, edited)
+                except code_flow.CodeEditError as exc:
+                    st.error("Not saved:\n" + "\n".join(f"- {p}" for p in exc.problems))
+                except Exception as exc:  # noqa: BLE001
+                    log.exception("Saving code failed")
+                    st.error(f"Not saved. Unexpected error: {exc}")
+                else:
+                    show_step_result(result)
+                    st.rerun()
+        with regen:
+            with st.form(f"regen_file::{path}"):
+                fb = st.text_area("Feedback for this file (optional)",
+                                  placeholder="e.g. Return 404 when the event does not exist.")
+                go = st.form_submit_button("Regenerate file", type="primary")
+            if go:
+                run_step(f"Regenerating {path}...", code_flow.regenerate_file, path, fb)
+
+
 def traceability_tab() -> None:
     if doc is None:
         st.info("No requirements yet.")
@@ -571,6 +698,9 @@ with tabs_col:
     with tabs["Traceability"]:
         traceability_tab()
 
-    for name in ("Code", "Tests", "Deployment"):
+    with tabs["Code"]:
+        code_tab()
+
+    for name in ("Tests", "Deployment"):
         with tabs[name]:
             st.info(f"{name} artefacts will appear here.")

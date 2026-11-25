@@ -27,6 +27,8 @@ Kind = Literal[
     "request",       # user (P2): generate the design, payload = {"guidance": str|None}
     "design",        # assistant (P2/P3): payload = {"revision": int}
     "review",        # assistant (P3): design review, payload = {"design_revision": int}
+    "plan",          # assistant (P4): code plan created, payload = {"files": int}
+    "code",          # assistant (P4): files generated, payload = {"files": [path, ...]}
 ]
 
 

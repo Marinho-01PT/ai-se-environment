@@ -1,5 +1,372 @@
-"""Docker helpers: validate/build Dockerfile and docker-compose for a project."""
+"""Docker helpers: render container files from a DeployConfig, check them statically and
+(optionally) build the image and smoke-test the running container.
+
+Rendering uses fixed templates (python:3.12-slim, non-root user, health check, named data
+volume), so a generated configuration always yields valid files. `check_files` validates
+the files on disk, which also covers manual edits. `build_and_smoke` needs a running
+Docker engine and is only started on an explicit developer action.
+"""
 
 from __future__ import annotations
 
-# TODO: build_image / compose_config checks via subprocess
+import json
+import re
+import shutil
+import socket
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from se_agents.deploy_agent import SECRET_NAME, DeployConfig
+
+BASE_IMAGE = "python:3.12-slim"
+DOCKERFILE = "deploy/Dockerfile"
+COMPOSE = "deploy/docker-compose.yml"
+README = "deploy/README.md"
+DOCKERIGNORE = ".dockerignore"
+BUILD_TIMEOUT_S = 900
+STARTUP_TIMEOUT_S = 40
+MAX_LOG_CHARS = 8000
+
+
+def image_name(project: str) -> str:
+    return re.sub(r"[^a-z0-9_.-]+", "-", project.lower()).strip("-") or "app"
+
+
+def _q(value: str) -> str:
+    """A YAML/JSON-safe double-quoted string."""
+    return json.dumps(value)
+
+
+# ---------------------------------------------------------------- rendering
+def render_dockerfile(cfg: DeployConfig) -> str:
+    lines = [
+        "# Rendered by the AI-SE environment (P6) from deploy.json. Edits are checked statically.",
+        f"FROM {BASE_IMAGE}",
+        "",
+        "ENV PYTHONDONTWRITEBYTECODE=1 \\",
+        "    PYTHONUNBUFFERED=1 \\",
+        "    PIP_NO_CACHE_DIR=1 \\",
+        "    PIP_DISABLE_PIP_VERSION_CHECK=1",
+        "WORKDIR /app",
+        "",
+        "# Dependencies first, so the layer is cached while only the code changes.",
+        "COPY src/requirements.txt ./requirements.txt",
+        "RUN pip install -r requirements.txt",
+        "",
+        "COPY src/ ./",
+        "",
+        "# Run as an unprivileged user" + (" that owns the data directory." if cfg.data_dir else "."),
+        "RUN useradd --create-home --uid 10001 appuser"
+        + (f" && mkdir -p {cfg.data_dir} && chown appuser:appuser {cfg.data_dir}" if cfg.data_dir else ""),
+        "USER appuser",
+        "",
+    ]
+    if cfg.env:
+        lines.append("ENV " + " \\\n    ".join(f"{e.name}={_q(e.value)}" for e in cfg.env))
+    if cfg.data_dir:
+        lines.append(f"VOLUME [{_q(cfg.data_dir)}]")
+    lines += [
+        f"EXPOSE {cfg.port}",
+        "",
+        "HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \\",
+        "    CMD python -c \"import urllib.request; "
+        f"urllib.request.urlopen('http://127.0.0.1:{cfg.port}{cfg.healthcheck_path}', timeout=4)\" || exit 1",
+        "",
+        "CMD " + json.dumps(cfg.start_command),
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_compose(cfg: DeployConfig, project: str) -> str:
+    name = image_name(project)
+    host = "127.0.0.1:" if cfg.local_only else ""
+    lines = [
+        "# Rendered by the AI-SE environment (P6). Start with:",
+        "#   docker compose -f deploy/docker-compose.yml up --build",
+        "services:",
+        "  app:",
+        "    build:",
+        "      context: ..",
+        "      dockerfile: deploy/Dockerfile",
+        f"    image: {name}:latest",
+        "    ports:",
+        f"      - {_q(f'{host}{cfg.port}:{cfg.port}')}"
+        + ("   # localhost only: " + cfg.local_only_reason.replace("\n", " ")[:80] if cfg.local_only else ""),
+    ]
+    if cfg.env:
+        lines.append("    environment:")
+        lines += [f"      {e.name}: {_q(e.value)}" for e in cfg.env]
+    if cfg.data_dir:
+        lines += ["    volumes:", f"      - {_q(f'{name}-data:{cfg.data_dir}')}"]
+    lines += ["    restart: unless-stopped"]
+    if cfg.data_dir:
+        lines += ["", "volumes:", f"  {name}-data: {{}}"]
+    return "\n".join(lines) + "\n"
+
+
+def render_dockerignore() -> str:
+    return "# Only the source code goes into the build context.\n*\n!src\n!src/**\n**/__pycache__\n**/*.pyc\n"
+
+
+def render_readme(cfg: DeployConfig, project: str) -> str:
+    url_host = "127.0.0.1" if cfg.local_only else "localhost"
+    env = "\n".join(f"| `{e.name}` | `{e.value}` | {e.purpose} |" for e in cfg.env) or "| – | – | – |"
+    return f"""# Deployment: {project}
+
+Run from the project folder (the one containing `src/` and `deploy/`):
+
+```bash
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+Then open http://{url_host}:{cfg.port}{cfg.healthcheck_path if cfg.healthcheck_path != "/" else "/"}
+
+- Port {cfg.port} is published {"on 127.0.0.1 only" if cfg.local_only else "on all interfaces"}: {cfg.local_only_reason}
+- {"Data is kept in the named volume mounted at `" + cfg.data_dir + "`." if cfg.data_dir else "The app keeps no persistent data."}
+- Stop with `docker compose -f deploy/docker-compose.yml down` (add `-v` to delete the data volume).
+
+| Variable | Value | Purpose |
+|---|---|---|
+{env}
+{("\n" + cfg.notes) if cfg.notes else ""}"""
+
+
+def render_all(cfg: DeployConfig, project: str) -> dict[str, str]:
+    return {DOCKERFILE: render_dockerfile(cfg), COMPOSE: render_compose(cfg, project),
+            README: render_readme(cfg, project), DOCKERIGNORE: render_dockerignore()}
+
+
+# ---------------------------------------------------------------- static check
+def _instructions(dockerfile: str) -> list[tuple[str, str]]:
+    """(INSTRUCTION, argument) pairs with line continuations joined, comments dropped."""
+    joined = re.sub(r"\\\r?\n", " ", dockerfile)
+    out = []
+    for line in joined.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            head, _, rest = line.partition(" ")
+            out.append((head.upper(), rest.strip()))
+    return out
+
+
+def check_files(files: dict[str, str | None], cfg: DeployConfig, package: str,
+                src_files: set[str]) -> list[str]:
+    """Problems of the container files on disk (rendered or edited)."""
+    problems: list[str] = []
+    dockerfile, compose = files.get(DOCKERFILE), files.get(COMPOSE)
+    if dockerfile is None:
+        problems.append(f"{DOCKERFILE} is missing")
+    else:
+        ins = _instructions(dockerfile)
+        names = [i for i, _ in ins]
+        if not names or names[0] != "FROM":
+            problems.append("Dockerfile: the first instruction must be FROM")
+        elif ":latest" in ins[0][1] or ":" not in ins[0][1]:
+            problems.append("Dockerfile: pin the base image tag (not :latest)")
+        if "USER" not in names or dict(ins).get("USER", "").split(":")[0] in ("root", "0"):
+            problems.append("Dockerfile: run as a non-root USER")
+        if "HEALTHCHECK" not in names:
+            problems.append("Dockerfile: add a HEALTHCHECK")
+        exposes = [a for i, a in ins if i == "EXPOSE"]
+        if str(cfg.port) not in " ".join(exposes):
+            problems.append(f"Dockerfile: EXPOSE {cfg.port} is missing")
+        cmds = [a for i, a in ins if i in ("CMD", "ENTRYPOINT")]
+        if not cmds:
+            problems.append("Dockerfile: CMD is missing")
+        else:
+            try:
+                cmd = json.loads(cmds[-1])
+                if cmd[:3] != ["python", "-m", package]:
+                    problems.append(f'Dockerfile: CMD must run ["python", "-m", "{package}", ...]')
+            except (json.JSONDecodeError, TypeError):
+                problems.append("Dockerfile: use the exec form for CMD (a JSON array)")
+        if any(i == "ADD" and a.split()[0].startswith(("http://", "https://")) for i, a in ins):
+            problems.append("Dockerfile: do not ADD remote URLs")
+        if "src/requirements.txt" not in dockerfile:
+            problems.append("Dockerfile: install the dependencies from src/requirements.txt")
+        for i, a in ins:
+            if i == "ENV" or i == "ARG":
+                for name in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=", a):
+                    if SECRET_NAME.search(name):
+                        problems.append(f"Dockerfile: secret-like variable {name} baked into the image")
+    if compose is None:
+        problems.append(f"{COMPOSE} is missing")
+    else:
+        if not re.search(r"^services:\s*$", compose, re.MULTILINE):
+            problems.append("docker-compose.yml: top-level 'services:' is missing")
+        if "dockerfile: deploy/Dockerfile" not in compose or "context: .." not in compose:
+            problems.append("docker-compose.yml: build from context '..' with dockerfile deploy/Dockerfile")
+        ports = re.findall(r"^\s*-\s*\"?([0-9.:]+)\"?\s*(?:#.*)?$", compose, re.MULTILINE)
+        ports = [p for p in ports if p.count(":") >= 1 and p.split(":")[-1] == str(cfg.port)]
+        if not ports:
+            problems.append(f"docker-compose.yml: port {cfg.port} is not published")
+        elif cfg.local_only and not all(p.startswith("127.0.0.1:") for p in ports):
+            problems.append("docker-compose.yml: the requirements demand local access; publish "
+                            f"the port as \"127.0.0.1:{cfg.port}:{cfg.port}\"")
+        if cfg.data_dir and f":{cfg.data_dir}" not in compose:
+            problems.append(f"docker-compose.yml: mount a volume at {cfg.data_dir}")
+        for name in re.findall(r"^\s{6}([A-Za-z_][A-Za-z0-9_]*):\s*\S", compose, re.MULTILINE):
+            if SECRET_NAME.search(name):
+                problems.append(f"docker-compose.yml: secret-like variable {name} in the file")
+    if f"{package}/__main__.py" not in src_files:
+        problems.append(f"src/{package}/__main__.py is missing, so `python -m {package}` cannot start")
+    if "requirements.txt" not in src_files:
+        problems.append("src/requirements.txt is missing")
+    return problems
+
+
+# ---------------------------------------------------------------- start check (no Docker)
+def _wait_http(url: str, timeout_s: float, alive=lambda: True) -> tuple[int | None, str]:
+    deadline = time.monotonic() + timeout_s
+    error = ""
+    while time.monotonic() < deadline and alive():
+        try:
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                return resp.status, ""
+        except urllib.error.HTTPError as exc:
+            return exc.code, ""
+        except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as exc:
+            error = str(exc)
+            time.sleep(0.5)
+    return None, error
+
+
+def local_start_check(project_dir: Path, cfg: DeployConfig, python: str | Path,
+                      timeout_s: float = 25) -> "SmokeResult":
+    """Run the container's start command locally (same arguments and environment, a free
+    port, a temporary data folder) in the project venv and request healthcheck_path.
+    Catches start-up crashes, e.g. code that refuses to listen on 0.0.0.0."""
+    import os
+    import tempfile
+    start = time.monotonic()
+    port = _free_port()
+    data = tempfile.mkdtemp(prefix="aise-start-")
+
+    def adapt(value: str) -> str:
+        if cfg.data_dir:
+            value = value.replace(cfg.data_dir, data.replace("\\", "/"))
+        return value.replace(str(cfg.port), str(port))
+
+    cmd = [str(python)] + [adapt(a) for a in cfg.start_command[1:]]
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1",
+           **{e.name: adapt(e.value) for e in cfg.env}}
+    proc = subprocess.Popen(cmd, cwd=Path(project_dir) / "src", env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    try:
+        status, error = _wait_http(f"http://127.0.0.1:{port}{cfg.healthcheck_path}", timeout_s,
+                                   alive=lambda: proc.poll() is None)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+        output = (proc.communicate(timeout=10)[0] or "")[-MAX_LOG_CHARS:]
+        shutil.rmtree(data, ignore_errors=True)
+    duration = time.monotonic() - start
+    shown = " ".join(cfg.start_command)
+    if status is None:
+        exited_early = "Traceback" in output or (time.monotonic() - start) < timeout_s - 1
+        why = "the process exited, see the log" if exited_early else f"no HTTP answer within {timeout_s:.0f} s"
+        return SmokeResult(False, "start", f"`{shown}` did not come up ({why}).", logs=output,
+                           duration=duration)
+    if not 200 <= status < 400:
+        return SmokeResult(False, "http", f"GET {cfg.healthcheck_path} answered {status}.",
+                           status_code=status, logs=output, duration=duration)
+    return SmokeResult(True, "done", f"`{shown}` started and GET {cfg.healthcheck_path} answered {status}.",
+                       status_code=status, logs=output, duration=duration)
+
+
+# ---------------------------------------------------------------- build and smoke test
+@dataclass
+class SmokeResult:
+    ok: bool
+    stage: str                       # docker | build | run | http | done
+    message: str
+    status_code: int | None = None
+    duration: float = 0.0
+    build_output: str = ""
+    logs: str = ""
+    steps: list[str] = field(default_factory=list)
+
+
+def _docker(args: list[str], cwd: Path | None = None, timeout: int = 60) -> subprocess.CompletedProcess:
+    return subprocess.run(["docker", *args], cwd=cwd, capture_output=True, text=True,
+                          timeout=timeout, encoding="utf-8", errors="replace")
+
+
+def docker_status() -> tuple[bool, str]:
+    """(engine reachable, message)."""
+    if shutil.which("docker") is None:
+        return False, "Docker is not installed."
+    try:
+        res = _docker(["version", "--format", "{{.Server.Version}}"], timeout=20)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, f"Docker did not respond ({exc})."
+    if res.returncode != 0:
+        return False, "Docker is installed but the engine is not running (start Docker Desktop)."
+    return True, f"Docker engine {res.stdout.strip()}"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def build_and_smoke(project_dir: Path, cfg: DeployConfig, progress=lambda _: None) -> SmokeResult:
+    """docker build -> docker run (temporary, no volume) -> HTTP GET healthcheck_path."""
+    start = time.monotonic()
+    ok, msg = docker_status()
+    if not ok:
+        return SmokeResult(False, "docker", msg)
+    tag = f"aise-{image_name(Path(project_dir).name)}:smoke"
+    name = f"aise-smoke-{image_name(Path(project_dir).name)}-{int(time.time())}"
+    progress("Building the image (docker build)...")
+    try:
+        res = _docker(["build", "-f", DOCKERFILE, "-t", tag, "."], cwd=project_dir, timeout=BUILD_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return SmokeResult(False, "build", "docker build timed out.", duration=time.monotonic() - start)
+    build_out = (res.stdout + res.stderr)[-MAX_LOG_CHARS:]
+    if res.returncode != 0:
+        return SmokeResult(False, "build", "docker build failed.", build_output=build_out,
+                           duration=time.monotonic() - start)
+    host_port = _free_port()
+    progress(f"Starting the container on 127.0.0.1:{host_port}...")
+    res = _docker(["run", "-d", "--rm", "--name", name, "-p", f"127.0.0.1:{host_port}:{cfg.port}", tag])
+    if res.returncode != 0:
+        return SmokeResult(False, "run", "docker run failed: " + (res.stderr or res.stdout)[-500:],
+                           build_output=build_out, duration=time.monotonic() - start)
+    url = f"http://127.0.0.1:{host_port}{cfg.healthcheck_path}"
+    status, error = None, ""
+    try:
+        progress(f"Waiting for {url}...")
+        deadline = time.monotonic() + STARTUP_TIMEOUT_S
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(url, timeout=3) as resp:
+                    status = resp.status
+                    break
+            except urllib.error.HTTPError as exc:
+                status = exc.code
+                break
+            except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as exc:
+                error = str(exc)
+                time.sleep(1)
+        logs = _docker(["logs", name], timeout=20)
+        log_text = (logs.stdout + logs.stderr)[-MAX_LOG_CHARS:]
+    finally:
+        _docker(["rm", "-f", name], timeout=60)
+    duration = time.monotonic() - start
+    if status is None:
+        return SmokeResult(False, "http", f"No HTTP answer from {cfg.healthcheck_path} within "
+                           f"{STARTUP_TIMEOUT_S} s ({error}).", build_output=build_out, logs=log_text,
+                           duration=duration)
+    if not 200 <= status < 400:
+        return SmokeResult(False, "http", f"GET {cfg.healthcheck_path} answered {status}.",
+                           status_code=status, build_output=build_out, logs=log_text, duration=duration)
+    return SmokeResult(True, "done", f"Image built, container started, GET {cfg.healthcheck_path} "
+                       f"answered {status}.", status_code=status, build_output=build_out,
+                       logs=log_text, duration=duration)

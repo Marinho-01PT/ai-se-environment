@@ -24,6 +24,7 @@ from core import (  # noqa: E402
     artefact_store,
     code_flow,
     code_store,
+    deploy_flow,
     conversation,
     design_flow,
     design_store,
@@ -41,6 +42,7 @@ from core.orchestrator import PHASES, Orchestrator, Phase, PhaseError, PhaseStat
 from core.requirements_flow import P1State  # noqa: E402
 from core.requirements_store import RequirementsParseError  # noqa: E402
 from se_agents.requirements_agent import MAX_QUESTION_ROUNDS, QuestionsReply  # noqa: E402
+from tools.docker_tools import docker_status as _docker_status  # noqa: E402
 from tools.pytest_runner import EnvironmentSetupError  # noqa: E402
 from tools.diagram_render import (  # noqa: E402
     DIAGRAM_KINDS,
@@ -52,6 +54,12 @@ from tools.diagram_render import (  # noqa: E402
 log = logging.getLogger("aise.app")
 
 st.set_page_config(page_title="AI-SE Environment", layout="wide")
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def docker_status() -> tuple[bool, str]:
+    """Docker engine status, cached so reruns don't call `docker version` every time."""
+    return _docker_status()
 settings = get_settings()
 
 
@@ -98,6 +106,20 @@ def show_step_result(result) -> None:
         flash("success", f"Requirements revision {result.document.revision} written.")
     if getattr(result, "design", None) is not None:
         flash("success", f"Design revision {result.design.revision} written.")
+    if isinstance(result, deploy_flow.StepResult):
+        d = result.deploy
+        if result.reopened:
+            flash("warning", "P6 was approved and has been reopened.")
+        if result.action in ("config", "start", "fix") and d is not None and d.start_check:
+            ok = d.start_check.ok
+            flash("success" if ok else "warning",
+                  ("Configuration written. " if result.action == "config" else "")
+                  + ("Start check passed." if ok else f"Start check failed: {d.start_check.message}"))
+        elif result.action == "smoke" and d is not None and d.smoke:
+            flash("success" if d.smoke.ok else "warning", f"Smoke test: {d.smoke.message}")
+        elif result.action == "edit":
+            flash("success", "File saved.")
+        return
     if isinstance(result, test_flow.StepResult):
         t = result.testing
         if result.reopened:
@@ -230,6 +252,9 @@ p2_approved = orch.status(Phase.P2) is PhaseStatus.APPROVED
 p3_approved = orch.status(Phase.P3) is PhaseStatus.APPROVED
 p4_approved = orch.status(Phase.P4) is PhaseStatus.APPROVED
 p5_approved = orch.status(Phase.P5) is PhaseStatus.APPROVED
+p6_approved = orch.status(Phase.P6) is PhaseStatus.APPROVED
+p6 = deploy_flow.p6_state(project_dir)
+deploy = deploy_flow.load_document(project_dir)
 p5 = test_flow.p5_state(project_dir)
 testing = test_store.load_document(project_dir)
 p4 = code_flow.p4_state(project_dir)
@@ -241,7 +266,7 @@ p2 = design_flow.p2_state(project_dir)
 design_doc = design_store.load_document(project_dir)
 # The chat works on P1 until the requirements are approved, then on the design (P2), and
 # on the design refinement (P3) once the design is approved.
-focus = (Phase.P5 if p4_approved else Phase.P4 if p3_approved else Phase.P3 if p2_approved else
+focus = (Phase.P6 if p5_approved else Phase.P5 if p4_approved else Phase.P4 if p3_approved else Phase.P3 if p2_approved else
          Phase.P2 if p1_approved else Phase.P1)
 
 chat_col, tabs_col = st.columns([2, 3])
@@ -428,6 +453,48 @@ def chat_p5() -> None:
         run_step(test_flow.STATUS_PLANNING, test_flow.submit_message, prompt)
 
 
+def p6_next_action(key: str) -> None:
+    if p6 is deploy_flow.P6State.NEEDS_CONFIG:
+        if st.button("Prepare deployment", type="primary", key=f"deploy_cfg_{key}"):
+            run_step(deploy_flow.STATUS_CONFIG, deploy_flow.create_config)
+    elif p6 is deploy_flow.P6State.CONFIG_PENDING:
+        if st.button("Retry", type="primary", key=f"deploy_retry_{key}"):
+            run_step(deploy_flow.STATUS_CONFIG, deploy_flow.retry)
+    elif deploy is not None:
+        check = deploy.start_check
+        if check is None or not deploy_flow.start_check_is_current(project_dir, deploy):
+            if st.button("Run start check", type="primary", key=f"start_check_{key}"):
+                run_step(deploy_flow.STATUS_START, deploy_flow.run_start_check)
+        elif not check.ok and check.stage != "env":
+            if st.button("Fix code for deployment", type="primary", key=f"deploy_fix_{key}",
+                         help="One fix call, then the test suite and the start check run again."):
+                run_step("Fixing the code for the container...", deploy_flow.fix_for_deployment)
+
+
+def chat_p6() -> None:
+    check = deploy.start_check if deploy else None
+    if p6 is deploy_flow.P6State.NEEDS_CONFIG:
+        line = "🟢 Tests approved. Prepare the deployment (optionally type guidance first)."
+    elif p6 is deploy_flow.P6State.CONFIG_PENDING:
+        line = "⚠️ Your last deployment input has not been processed yet."
+    elif check is None or not deploy_flow.start_check_is_current(project_dir, deploy):
+        line = "▶️ Run the start check for the current files."
+    elif not check.ok:
+        line = f"❌ Start check failed: {check.message}"
+    else:
+        line = "✅ Start check passed." + (" P6 approved." if p6_approved else
+                                          " Approve P6 in the Deployment tab.")
+    st.caption(line)
+    show_history()
+    p6_next_action("chat")
+    if p6_approved:
+        st.caption("P6 is approved. Changing the configuration or code reopens P6.")
+    placeholder = ("Optional guidance for the deployment…" if p6 is deploy_flow.P6State.NEEDS_CONFIG
+                   else "Feedback on the container configuration…")
+    if prompt := st.chat_input(placeholder, disabled=p6_approved, key="chat_P6"):
+        run_step(deploy_flow.STATUS_CONFIG, deploy_flow.submit_message, prompt)
+
+
 def show_history() -> None:
     with st.container(height=520):
         for message in conversation.load(project_dir):
@@ -440,7 +507,7 @@ with chat_col:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
     {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3, Phase.P4: chat_p4,
-     Phase.P5: chat_p5}[focus]()
+     Phase.P5: chat_p5, Phase.P6: chat_p6}[focus]()
 
 SEVERITY_ICON = {"high": "🔴", "medium": "🟠", "low": "🟡"}
 DECISIONS = {"open": "Undecided", "accepted": "Accept", "rejected": "Reject"}
@@ -785,6 +852,91 @@ def tests_tab() -> None:
                 run_step(f"Rewriting {path}...", test_flow.regenerate_test_file, path, fb)
 
 
+def _check_line(label: str, record, current: bool) -> None:
+    if record is None:
+        st.caption(f"⚪ {label}: not run yet")
+        return
+    icon = "✅" if record.ok else "❌"
+    st.caption(f"{icon} {label}: {record.message}" + ("" if current else " (outdated: files changed)"))
+
+
+def deployment_tab() -> None:
+    if deploy is None:
+        st.info("Approve the tests (P5) first; then prepare the deployment in the chat."
+                if not p5_approved else "No configuration yet. Click 'Prepare deployment' in the chat.")
+        return
+    cfg = deploy.config
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Port", cfg.port)
+    c2.metric("Published on", "127.0.0.1 only" if cfg.local_only else "all interfaces")
+    c3.metric("Data volume", cfg.data_dir or "–")
+    st.caption(f"Start: `{' '.join(cfg.start_command)}` · health check: `{cfg.healthcheck_path}` · "
+               f"{cfg.local_only_reason}")
+    if deploy.problems:
+        with st.expander(f"⚠️ {len(deploy.problems)} static check problem(s)", expanded=True):
+            st.markdown("\n".join(f"- {p}" for p in deploy.problems))
+    else:
+        st.caption("✅ Static check: no problems")
+    _check_line("Start check (required)", deploy.start_check,
+                deploy_flow.start_check_is_current(project_dir, deploy))
+    _check_line("Docker smoke test (optional)", deploy.smoke,
+                deploy_flow.smoke_is_current(project_dir, deploy))
+    if p6_approved:
+        st.success("P6 approved. Changing the configuration or code reopens P6.")
+    elif current is Phase.P6:
+        approve_button(Phase.P6, key="approve_deploy_tab")
+    p6_next_action("tab")
+
+    files_tab, checks_tab, regen = st.tabs(["Files", "Checks", "Revise"])
+    with files_tab:
+        files = deploy_flow.read_files(project_dir)
+        path = st.selectbox("File", list(files), key=f"deploy_file::{selected}")
+        content = files[path] or ""
+        if path in deploy_flow.EDITABLE:
+            edited = st.text_area(path, content, height=380, key=f"deploy_edit::{path}::{deploy.updated_at}",
+                                  label_visibility="collapsed")
+            if st.button("Save file", type="primary", key="deploy_save", disabled=edited == content):
+                try:
+                    result = deploy_flow.save_file_edit(project_dir, path, edited)
+                except deploy_flow.DeployEditError as exc:
+                    st.error("Not saved:\n" + "\n".join(f"- {p}" for p in exc.problems))
+                else:
+                    show_step_result(result)
+                    st.rerun()
+        else:
+            st.code(content, language="markdown" if path.endswith(".md") else "text")
+    with checks_tab:
+        docker_ok, docker_msg = docker_status()
+        st.caption(("🟢 " if docker_ok else "⚪ ") + docker_msg)
+        c1, c2 = st.columns(2)
+        if c1.button("Run start check", key="start_check_again"):
+            run_step(deploy_flow.STATUS_START, deploy_flow.run_start_check)
+        if c2.button("Build & smoke test (Docker)", key="smoke_test", disabled=not docker_ok,
+                     help="docker build, start a temporary container, GET the health-check path"):
+            run_step(deploy_flow.STATUS_SMOKE, deploy_flow.run_smoke_test)
+        for label, record in (("Start check", deploy.start_check), ("Smoke test", deploy.smoke)):
+            if record is not None:
+                with st.expander(f"{label} log ({record.at})", expanded=not record.ok):
+                    st.code((record.build_output + "\n" + record.logs).strip() or "(no output)",
+                            language="text")
+        for fix in reversed(deploy.fixes):
+            with st.container(border=True):
+                st.markdown(f"**Deployment fix** · tests: {fix['tests']} · start check: "
+                            f"{'passed' if fix['start_ok'] else 'failed'}  \n{fix['analysis']}")
+                for f in fix["fixes"]:
+                    st.markdown(f"- `{f['path']}`: {f['instructions']}")
+    with regen:
+        with st.form("revise_deploy"):
+            fb = st.text_area("Feedback for the DevOps agent",
+                              placeholder="e.g. Use port 9000; publish on all interfaces.")
+            go = st.form_submit_button("Revise configuration", type="primary")
+        if go:
+            if not fb.strip():
+                st.warning("Please describe what should change.")
+            else:
+                run_step(deploy_flow.STATUS_CONFIG, deploy_flow.revise_with_feedback, fb)
+
+
 def traceability_tab() -> None:
     if doc is None:
         st.info("No requirements yet.")
@@ -882,6 +1034,5 @@ with tabs_col:
     with tabs["Tests"]:
         tests_tab()
 
-    for name in ("Deployment",):
-        with tabs[name]:
-            st.info(f"{name} artefacts will appear here.")
+    with tabs["Deployment"]:
+        deployment_tab()

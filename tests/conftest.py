@@ -32,8 +32,18 @@ class FakeLLM:
         return reply if isinstance(reply, str) else json.dumps(reply)
 
 
+async def _no_real_llm(agent, prompt):
+    raise AssertionError("A test tried to call the real LLM; use the fake_llm fixture.")
+
+
+@pytest.fixture(autouse=True)
+def _block_real_llm(monkeypatch):
+    """Safety net: no test may spend budget, even if a fixture is undone by mistake."""
+    monkeypatch.setattr(llm, "_call_agent", _no_real_llm)
+
+
 @pytest.fixture
-def fake_llm(monkeypatch) -> FakeLLM:
+def fake_llm(monkeypatch, _block_real_llm) -> FakeLLM:
     fake = FakeLLM()
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.setenv("LLM_CACHE", "false")

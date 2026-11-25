@@ -54,6 +54,11 @@ core/test_flow.py      P5 workflow: test plan -> test files -> venv setup -> pyt
 core/test_store.py     tests/ files + testing.json (plan, file status, last run, fix rounds)
 se_agents/test_agent.py    P5 test plan / test file / triage models, checks, prompts
 tools/pytest_runner.py per-project venv (.venv) and pytest subprocess with JUnit parsing
+core/deploy_flow.py    P6 workflow: deploy config -> rendered container files -> start check
+                       (required) -> deployment fix -> optional Docker smoke test; deploy.json
+se_agents/deploy_agent.py  P6 DeployConfig model/checks, config + deployment-fix prompts
+tools/docker_tools.py  render Dockerfile/compose/README/.dockerignore, static check,
+                       local start check, docker build + smoke test
 tools/diagram_render.py    Mermaid syntax check, class-diagram parser, HTML rendering
 tools/file_io.py       sandboxed read/write relative to the project dir (SandboxError)
 core/artefact_store.py create/list projects, read/write artefacts under workspace/<project>/
@@ -70,7 +75,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - The current phase is the first phase that is not yet approved. Only the current phase can be approved.
 - `reopen(phase)` sets that phase and every later phase back to `draft`. It is used for refinement (P3) and for change propagation (P7).
 - State lives in `workspace/<project>/state.json`. Writes go through the orchestrator only.
-- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`; for P5 `testing.json`. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems; P5: all test files written and a green run of exactly the current src/ and tests/).
+- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`; for P5 `testing.json`; for P6 `deploy.json` and the Dockerfile/compose file. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems; P5: all test files written and a green run of exactly the current src/ and tests/; P6: no static problems, a passed start check and green tests of the current files, no failed smoke test of the current files).
 - Changing an approved phase's artefacts (by editing or regenerating) reopens that phase, which resets every later phase to draft.
 
 ### P1 Requirements
@@ -138,6 +143,15 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - **Gate:** `REQUIRED_ARTEFACTS[P5] = testing.json` plus `GATE_CHECKS[P5]`: no pending test files, last run green and its fingerprint equals the current src/ + tests/.
 - Names starting with `test`/`Test` in production modules get `__test__ = False` (or are named `check_test_file`, `plan_model_for_tests`) so pytest does not collect them when tests import them.
 
+### P6 Deployment
+- **Config** (`deploy_flow.create_config`, needs P5 approved; one structured call): `DeployConfig` (port, exec-form start command `["python", "-m", <package>, ...]`, env vars the entrypoint really reads, `data_dir` for persistent data, health-check path, `local_only` + reason). `config_problems`: the app must listen on 0.0.0.0 inside the container, the port is passed to it, the data path points into `data_dir`, no secret-like variables with values. The prompt contains the NFRs, assumptions, deployment diagram, entrypoint source, app factory interface and requirements.txt.
+- **Rendering** (`tools/docker_tools.render_all`, fixed templates, no LLM): `deploy/Dockerfile` (python:3.12-slim, deps layer first, non-root user owning `data_dir`, VOLUME, EXPOSE, HEALTHCHECK, exec-form CMD), `deploy/docker-compose.yml` (build context `..`, port `127.0.0.1:P:P` when `local_only`, named volume, restart policy), `deploy/README.md`, `.dockerignore` (allow-list: only `src/`).
+- **Static check** (`check_files`, also for manual edits of Dockerfile/compose): FROM first with a pinned tag, non-root USER, HEALTHCHECK, EXPOSE, exec-form CMD running the package, no remote ADD, deps from src/requirements.txt, no secret-like ENV; compose builds from `..`, publishes the port (on 127.0.0.1 when `local_only`), mounts the volume; `src/<package>/__main__.py` exists.
+- **Start check** (required, no Docker; runs after every config change): `local_start_check` runs the container's start command in the P5 venv with the same arguments and env (free port, temporary data folder) and GETs the health-check path. It caught the real case where generated code refused to bind 0.0.0.0 because of a loopback NFR.
+- **Deployment fix** (`fix_for_deployment`): one structured call (`DEPLOY_FIX_INSTRUCTIONS`, reuses P5's `FixPlan`, code files only) with the failure log and the entrypoint/app/traceback files; the named files are regenerated through the P4 file agent, then the P5 test suite and the start check run again. P5 stays approved; code changes are owned by P6.
+- **Smoke test** (optional button, needs a running Docker engine): `build_and_smoke` = docker build, temporary container on a free 127.0.0.1 port, HTTP GET, logs, cleanup. A failed smoke test of the current files blocks approval; "Docker not running" does not.
+- **Gate:** `REQUIRED_ARTEFACTS[P6]` = deploy.json, Dockerfile, compose; `GATE_CHECKS[P6]`: no static problems, passed start check with the current fingerprint of src/ + deploy/, P5's checks on the current code (green run), no failed current smoke test.
+
 ### LLM layer (`core/llm.py`)
 - **Setup:** `configure_llm()` creates an `AsyncOpenAI` client for OpenRouter and registers it with the SDK as the default client. It also selects the `chat_completions` API and disables tracing.
   - The client's own retries are off (`max_retries=0`). Retrying happens only in this layer.
@@ -159,7 +173,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - Never commit `.env` or API keys. Read every setting through `core.config.get_settings()`. Never call `os.getenv` anywhere else.
 - Never hard-code the model name. Use `Settings.model`.
 - Never call `Runner.run` or the OpenAI client directly. Go through `core.llm`.
-- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p5.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
+- Unit tests must not hit the network or spend budget (an autouse fixture in `tests/conftest.py` makes any real LLM call fail). Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p6.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
 - Workflow logic belongs in `core/*_flow.py`, never in `app/main.py`. The UI only calls flow functions and displays the results.
 - Agents write only inside `workspace/<project>/`, and they write through `tools/file_io` / `core/artefact_store`.
 - Diagrams are Mermaid source in `.mmd` files. Keep them parseable, since P7 drift detection relies on that.

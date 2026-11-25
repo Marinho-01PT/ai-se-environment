@@ -50,6 +50,7 @@ REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
     Phase.P3: ["design/review.json"],
     Phase.P4: ["codegen.json"],
     Phase.P5: ["testing.json"],
+    Phase.P6: ["deploy.json", "deploy/Dockerfile", "deploy/docker-compose.yml"],
 }
 
 
@@ -103,11 +104,34 @@ def _p5_blockers(project_dir: Path) -> list[str]:
     return out
 
 
+def _p6_blockers(project_dir: Path) -> list[str]:
+    """P6 needs a clean static check, a passed start check and green tests of the current
+    files; the Docker smoke test is optional, but a failed one of the current files blocks."""
+    from tools.file_io import fingerprint
+    path = project_dir / "deploy.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out = []
+    current = fingerprint(project_dir, ("src", "deploy"))
+    if problems := data.get("problems", []):
+        out.append(f"{len(problems)} static check problem(s) in the container files")
+    start = data.get("start_check")
+    if not start or not start.get("ok") or start.get("fingerprint") != current:
+        out.append("no passed start check of the current files")
+    out += [f"tests: {b}" for b in _p5_blockers(project_dir)]   # code may change in P6
+    smoke = data.get("smoke")
+    if smoke and not smoke.get("ok") and smoke.get("stage") != "docker"             and smoke.get("fingerprint") == current:
+        out.append("the smoke test of the current files failed")
+    return out
+
+
 # Extra approval conditions beyond required files (read artefacts directly, no flow imports).
 GATE_CHECKS: dict[Phase, Callable[[Path], list[str]]] = {
     Phase.P3: _p3_blockers,
     Phase.P4: _p4_blockers,
     Phase.P5: _p5_blockers,
+    Phase.P6: _p6_blockers,
 }
 
 

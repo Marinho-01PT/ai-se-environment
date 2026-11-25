@@ -31,6 +31,8 @@ Kind = Literal[
     "code",          # assistant (P4/P5): files generated, payload = {"files": [path, ...]}
     "test_run",      # assistant (P5): pytest result, payload = {"passed", "failed", "errors"}
     "fix",           # assistant (P5): one fix-loop round, payload = {"round": int}
+    "deploy",        # assistant (P6): container configuration written, payload = {"port": int}
+    "smoke",         # assistant (P6): build + smoke test result, payload = {"ok", "stage"}
 ]
 
 

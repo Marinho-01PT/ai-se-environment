@@ -28,7 +28,9 @@ Kind = Literal[
     "design",        # assistant (P2/P3): payload = {"revision": int}
     "review",        # assistant (P3): design review, payload = {"design_revision": int}
     "plan",          # assistant (P4): code plan created, payload = {"files": int}
-    "code",          # assistant (P4): files generated, payload = {"files": [path, ...]}
+    "code",          # assistant (P4/P5): files generated, payload = {"files": [path, ...]}
+    "test_run",      # assistant (P5): pytest result, payload = {"passed", "failed", "errors"}
+    "fix",           # assistant (P5): one fix-loop round, payload = {"round": int}
 ]
 
 

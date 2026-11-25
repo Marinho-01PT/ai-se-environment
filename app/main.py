@@ -30,6 +30,8 @@ from core import (  # noqa: E402
     requirements_flow,
     requirements_store,
     review_flow,
+    test_flow,
+    test_store,
     traceability,
 )
 from core.config import get_settings  # noqa: E402
@@ -39,6 +41,7 @@ from core.orchestrator import PHASES, Orchestrator, Phase, PhaseError, PhaseStat
 from core.requirements_flow import P1State  # noqa: E402
 from core.requirements_store import RequirementsParseError  # noqa: E402
 from se_agents.requirements_agent import MAX_QUESTION_ROUNDS, QuestionsReply  # noqa: E402
+from tools.pytest_runner import EnvironmentSetupError  # noqa: E402
 from tools.diagram_render import (  # noqa: E402
     DIAGRAM_KINDS,
     DIAGRAM_TITLES,
@@ -71,6 +74,9 @@ def run_step(first_label: str, step: Callable, *args) -> None:
         except LLMError as exc:
             status.update(label="The agent call failed", state="error")
             flash("error", exc.user_message)
+        except EnvironmentSetupError as exc:
+            status.update(label="Environment setup failed", state="error")
+            flash("error", f"{exc}\n\n```\n{exc.output[-1500:]}\n```")
         except Exception as exc:  # noqa: BLE001 - shown to the user, logged with traceback
             log.exception("Workflow step failed")
             status.update(label="Unexpected error", state="error")
@@ -92,6 +98,29 @@ def show_step_result(result) -> None:
         flash("success", f"Requirements revision {result.document.revision} written.")
     if getattr(result, "design", None) is not None:
         flash("success", f"Design revision {result.design.revision} written.")
+    if isinstance(result, test_flow.StepResult):
+        t = result.testing
+        if result.reopened:
+            flash("warning", "P5 was approved and has been reopened.")
+        if result.action == "fix":
+            if result.rounds:
+                flash("success" if t.last_run.green else "warning",
+                      f"{len(result.rounds)} fix round(s): {result.rounds[0].before} → "
+                      f"{result.rounds[-1].after}.")
+            else:
+                flash("success", f"Nothing to fix: {test_store.summary(t.last_run)}.")
+        elif result.action == "generate":
+            flash("success", f"Wrote {len(result.generated)} test file(s); {len(t.pending())} pending.")
+        elif result.action == "run":
+            flash("success" if t.last_run.green else "warning",
+                  f"Test run: {test_store.summary(t.last_run)}.")
+        elif result.action == "plan":
+            flash("success", f"Test plan: {len(t.plan.files)} files.")
+        elif result.action == "setup":
+            flash("success", "Test environment ready.")
+        elif result.action == "edit":
+            flash("success", "Test file saved.")
+        return
     if isinstance(result, code_flow.StepResult) and result.codegen is not None:
         doc_ = result.codegen
         if result.generated:
@@ -200,6 +229,9 @@ p1_approved = orch.status(Phase.P1) is PhaseStatus.APPROVED
 p2_approved = orch.status(Phase.P2) is PhaseStatus.APPROVED
 p3_approved = orch.status(Phase.P3) is PhaseStatus.APPROVED
 p4_approved = orch.status(Phase.P4) is PhaseStatus.APPROVED
+p5_approved = orch.status(Phase.P5) is PhaseStatus.APPROVED
+p5 = test_flow.p5_state(project_dir)
+testing = test_store.load_document(project_dir)
 p4 = code_flow.p4_state(project_dir)
 codegen = code_store.load_document(project_dir)
 review = review_flow.sync_applied(project_dir)   # also catches a retried apply call
@@ -209,7 +241,7 @@ p2 = design_flow.p2_state(project_dir)
 design_doc = design_store.load_document(project_dir)
 # The chat works on P1 until the requirements are approved, then on the design (P2), and
 # on the design refinement (P3) once the design is approved.
-focus = (Phase.P4 if p3_approved else Phase.P3 if p2_approved else
+focus = (Phase.P5 if p4_approved else Phase.P4 if p3_approved else Phase.P3 if p2_approved else
          Phase.P2 if p1_approved else Phase.P1)
 
 chat_col, tabs_col = st.columns([2, 3])
@@ -348,6 +380,54 @@ def chat_p4() -> None:
         run_step(code_flow.STATUS_PLANNING, code_flow.submit_message, prompt)
 
 
+def p5_next_action(key: str) -> None:
+    """The one button that moves P5 forward from its current state."""
+    if p5 is test_flow.P5State.NEEDS_PLAN:
+        if st.button("Plan the tests", type="primary", key=f"plan_tests_{key}"):
+            run_step(test_flow.STATUS_PLANNING, test_flow.create_plan)
+    elif p5 is test_flow.P5State.PLAN_PENDING:
+        if st.button("Retry", type="primary", key=f"retry_tests_{key}"):
+            run_step(test_flow.STATUS_PLANNING, test_flow.retry_plan)
+    elif p5 is test_flow.P5State.GENERATING and testing:
+        if st.button(f"Write {len(testing.pending())} test file(s)", type="primary",
+                     key=f"write_tests_{key}"):
+            run_step("Writing tests...", test_flow.generate_pending)
+    elif not test_flow.environment_ready(project_dir):
+        if st.button("Set up test environment", type="primary", key=f"setup_env_{key}",
+                     help="Creates .venv in the project and installs: "
+                          + ", ".join(test_flow.packages(project_dir))):
+            run_step(test_flow.STATUS_SETUP, test_flow.setup_environment)
+    elif p5 is test_flow.P5State.READY_TO_RUN:
+        if st.button("Run tests", type="primary", key=f"run_tests_{key}"):
+            run_step(test_flow.STATUS_RUNNING, test_flow.run_tests)
+    elif p5 is test_flow.P5State.FAILING:
+        if st.button(f"Auto-fix (up to {test_flow.MAX_FIX_ROUNDS} rounds)", type="primary",
+                     key=f"autofix_{key}"):
+            run_step("Fixing failing tests...", test_flow.auto_fix)
+
+
+def chat_p5() -> None:
+    run = testing.last_run if testing else None
+    line = {
+        test_flow.P5State.NEEDS_PLAN: "🟢 Code approved. Plan the tests (optionally type guidance first).",
+        test_flow.P5State.PLAN_PENDING: "⚠️ Your last test-plan input has not been processed yet.",
+        test_flow.P5State.GENERATING: f"🛠️ {len(testing.pending()) if testing else '?'} test file(s) to write.",
+        test_flow.P5State.READY_TO_RUN: "▶️ Tests are written or changed. Run them.",
+        test_flow.P5State.FAILING: f"❌ Last run: {test_store.summary(run) if run else ''}.",
+        test_flow.P5State.GREEN: (f"✅ Last run: {test_store.summary(run) if run else ''}."
+                                  + (" P5 approved." if p5_approved else " Approve P5 in the Tests tab.")),
+    }[p5]
+    st.caption(line)
+    show_history()
+    p5_next_action("chat")
+    if p5_approved:
+        st.caption("P5 is approved. Changing tests or code reopens P5.")
+    placeholder = ("Optional guidance for the test plan…" if p5 is test_flow.P5State.NEEDS_PLAN
+                   else "Feedback on the test plan (re-plans; unchanged files are kept)…")
+    if prompt := st.chat_input(placeholder, disabled=p5_approved, key="chat_P5"):
+        run_step(test_flow.STATUS_PLANNING, test_flow.submit_message, prompt)
+
+
 def show_history() -> None:
     with st.container(height=520):
         for message in conversation.load(project_dir):
@@ -359,7 +439,8 @@ with chat_col:
     if p1_approved:
         st.caption("P1 is approved. Use 'Regenerate with feedback' in the Requirements tab "
                    "to reopen it.")
-    {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3, Phase.P4: chat_p4}[focus]()
+    {Phase.P1: chat_p1, Phase.P2: chat_p2, Phase.P3: chat_p3, Phase.P4: chat_p4,
+     Phase.P5: chat_p5}[focus]()
 
 SEVERITY_ICON = {"high": "🔴", "medium": "🟠", "low": "🟡"}
 DECISIONS = {"open": "Undecided", "accepted": "Accept", "rejected": "Reject"}
@@ -607,6 +688,103 @@ def code_tab() -> None:
                 run_step(f"Regenerating {path}...", code_flow.regenerate_file, path, fb)
 
 
+OUTCOME_ICON = {"passed": "✅", "failed": "❌", "error": "💥", "skipped": "⏭️"}
+TEST_STATUS_ICON = {"pending": "⏳", "generated": "✅", "edited": "✏️", "fixed": "🔧"}
+
+
+def tests_tab() -> None:
+    if testing is None:
+        st.info("Approve the code (P4) first; then plan the tests in the chat."
+                if not p4_approved else "No test plan yet. Click 'Plan the tests' in the chat.")
+        return
+    plan = testing.plan
+    run = testing.last_run
+    current_run = test_store.is_current(project_dir, testing)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Passed", run.passed if run else "–")
+    c2.metric("Failed", (run.failed + run.errors) if run else "–")
+    c3.metric("Test files", f"{sum(1 for f in testing.files if f.status != 'pending')}/{len(plan.files)}")
+    c4.metric("Fix rounds", len(testing.fix_rounds))
+    if run and not current_run:
+        st.warning("Code or tests changed since the last run. Run the tests again.")
+    env_ok = test_flow.environment_ready(project_dir)
+    st.caption(("🟢 Test environment ready" if env_ok else "⚪ Test environment not set up")
+               + f" · workspace/{selected}/.venv · packages: {', '.join(test_flow.packages(project_dir))}")
+    if p5_approved:
+        st.success("P5 approved. Changing tests or code reopens P5.")
+    elif current is Phase.P5:
+        approve_button(Phase.P5, key="approve_tests_tab")
+    p5_next_action("tab")
+
+    results, rounds_tab, plan_tab, files_tab = st.tabs(["Results", "Fix rounds", "Plan", "Files"])
+    with results:
+        if run is None:
+            st.info("No test run yet.")
+        else:
+            st.caption(f"{run.label} · {run.at} · {run.duration:.1f} s · exit code {run.exit_code}")
+            st.dataframe([{"": OUTCOME_ICON.get(c.outcome, c.outcome), "Test": c.nodeid,
+                           "Message": c.message[:200]} for c in
+                          sorted(run.cases, key=lambda c: (c.outcome == "passed", c.nodeid))],
+                         hide_index=True, use_container_width=True)
+            for c in run.failures()[:10]:
+                with st.expander(f"{OUTCOME_ICON[c.outcome]} {c.nodeid}"):
+                    st.code(c.details or c.message, language="text")
+            with st.expander("pytest output"):
+                st.code(run.output or "(no output)", language="text")
+            c1, c2 = st.columns(2)
+            if c1.button("Run tests again", key="rerun_tests", disabled=not env_ok):
+                run_step(test_flow.STATUS_RUNNING, test_flow.run_tests)
+            if not run.green and c2.button("Auto-fix failures", key="autofix_results",
+                                           disabled=not env_ok):
+                run_step("Fixing failing tests...", test_flow.auto_fix)
+    with rounds_tab:
+        if not testing.fix_rounds:
+            st.info("No fix rounds yet.")
+        for fr in reversed(testing.fix_rounds):
+            with st.container(border=True):
+                st.markdown(f"**Round {fr.round}** · {fr.before} → **{fr.after}**  \n{fr.analysis}")
+                for f in fr.fixes:
+                    st.markdown(f"- `{f['path']}` ({f['target']}): {f['instructions']}")
+    with plan_tab:
+        st.dataframe([{"": TEST_STATUS_ICON[testing.state(f.path).status], "File": f.path,
+                       "Kind": f.kind, "Requirements": ", ".join(f.req_ids),
+                       "Targets": ", ".join(t.split("/")[-1] for t in f.targets),
+                       "Purpose": f.purpose} for f in plan.order()],
+                     hide_index=True, use_container_width=True)
+    with files_tab:
+        written = [f.path for f in plan.order() if testing.state(f.path).status != "pending"]
+        if not written:
+            st.info("No test files written yet.")
+            return
+        path = st.selectbox("Test file", written, key=f"test_file::{selected}",
+                            format_func=lambda x: f"{TEST_STATUS_ICON[testing.state(x).status]} {x}")
+        content = test_store.read_file(project_dir, path) or ""
+        view, edit, regen = st.tabs(["View", "Edit", "Regenerate"])
+        with view:
+            st.code(content, language="python", line_numbers=True)
+        with edit:
+            sha = testing.state(path).sha256 or ""
+            edited = st.text_area(path, content, height=480, key=f"test_edit::{path}::{sha[:12]}",
+                                  label_visibility="collapsed")
+            if st.button("Save test file", type="primary", disabled=edited == content):
+                try:
+                    result = test_flow.save_test_edit(project_dir, path, edited)
+                except test_flow.TestEditError as exc:
+                    st.error("Not saved:\n" + "\n".join(f"- {p}" for p in exc.problems))
+                except Exception as exc:  # noqa: BLE001
+                    log.exception("Saving test failed")
+                    st.error(f"Not saved. Unexpected error: {exc}")
+                else:
+                    show_step_result(result)
+                    st.rerun()
+        with regen:
+            with st.form(f"regen_test::{path}"):
+                fb = st.text_area("Feedback for this test file (optional)")
+                go = st.form_submit_button("Regenerate test file", type="primary")
+            if go:
+                run_step(f"Rewriting {path}...", test_flow.regenerate_test_file, path, fb)
+
+
 def traceability_tab() -> None:
     if doc is None:
         st.info("No requirements yet.")
@@ -701,6 +879,9 @@ with tabs_col:
     with tabs["Code"]:
         code_tab()
 
-    for name in ("Tests", "Deployment"):
+    with tabs["Tests"]:
+        tests_tab()
+
+    for name in ("Deployment",):
         with tabs[name]:
             st.info(f"{name} artefacts will appear here.")

@@ -50,7 +50,9 @@ def test_reopen_resets_later_phases(tmp_path):
     assert orch.current_phase is Phase.P2
 
 
-def test_all_approved(tmp_path):
+def test_all_approved(tmp_path, monkeypatch):
+    # content-based gate checks are tested in the phase flow tests; here only the order matters
+    monkeypatch.setattr("core.orchestrator.GATE_CHECKS", {})
     orch = Orchestrator(tmp_path / "demo")
     make_artefacts(tmp_path / "demo")
     for p in PHASES:

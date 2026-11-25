@@ -49,6 +49,11 @@ core/code_store.py     src/ files + codegen.json (plan, per-file status, static 
 se_agents/code_agent.py    P4 plan/file models, checks, instructions, prompts
 tools/ast_parser.py    static analysis of generated Python (interfaces, imports, REQ refs)
 tools/frontend_check.py    HTML/JS wiring checks, html_interface (DOM contract), js_interface
+core/test_flow.py      P5 workflow: test plan -> test files -> venv setup -> pytest run ->
+                       auto-fix loop (triage: code or test wrong?)
+core/test_store.py     tests/ files + testing.json (plan, file status, last run, fix rounds)
+se_agents/test_agent.py    P5 test plan / test file / triage models, checks, prompts
+tools/pytest_runner.py per-project venv (.venv) and pytest subprocess with JUnit parsing
 tools/diagram_render.py    Mermaid syntax check, class-diagram parser, HTML rendering
 tools/file_io.py       sandboxed read/write relative to the project dir (SandboxError)
 core/artefact_store.py create/list projects, read/write artefacts under workspace/<project>/
@@ -65,7 +70,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - The current phase is the first phase that is not yet approved. Only the current phase can be approved.
 - `reopen(phase)` sets that phase and every later phase back to `draft`. It is used for refinement (P3) and for change propagation (P7).
 - State lives in `workspace/<project>/state.json`. Writes go through the orchestrator only.
-- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems).
+- A phase can only be approved once its `REQUIRED_ARTEFACTS` exist. For P1 these are `requirements.json` and `requirements.md`; for P2 `design/design.json` and the four `design/*.mmd`; for P3 `design/review.json`; for P4 `codegen.json`; for P5 `testing.json`. `GATE_CHECKS` adds conditions beyond files (P3: every suggestion decided and accepted ones applied; P4: all files generated, no static problems; P5: all test files written and a green run of exactly the current src/ and tests/).
 - Changing an approved phase's artefacts (by editing or regenerating) reopens that phase, which resets every later phase to draft.
 
 ### P1 Requirements
@@ -123,6 +128,16 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - **Frontend wiring** (`tools/frontend_check.py`): every JS file is a classic script (IIFE publishing on `window`), no ES modules. `wire_frontend` makes the HTML page the DOM contract: pages are generated first (they must load every planned script with `<script src>`, checked per file via `unloaded_scripts` → repair round), and every JS/CSS file depends on the pages and gets `html_interface` (all element ids + loaded scripts) instead of the raw HTML. JS dependencies get `js_interface` (classes, methods, `window.X =` globals). Once all files exist, `frontend_problems` checks that every `<script src>`/stylesheet exists, no CDN is used and every planned script is loaded by a page. Applied to stored plans too (`_file_input`).
 - Generated code is never executed in P4 (only parsed); P5 runs it in tests. The browser frontend is not covered by P5 (Python only).
 
+### P5 Testing
+- **Plan** (`test_flow.create_plan`, needs P4 approved; one structured call): `TestPlan` with exactly one `tests/conftest.py` (kind "fixtures": app factory on `tmp_path`, test client), acceptance files per use case (Given/When/Then through the framework test client) and unit files for domain/services. `plan_model_for_tests` requires every functional REQ in an acceptance file, known REQ ids and targets that are planned code files. The prompt includes the interfaces of the app factory and API modules.
+- **Test files** (`generate_pending`): one call per file, conftest first. The prompt contains the file's requirements (with acceptance criteria), the interfaces of its targets (+ app/API for acceptance tests) and the conftest. `check_test_file`: syntax, at least one `def test_`, every planned REQ id referenced (docstrings start with the id), imports of the project package resolve against src/. One repair call, then `TestGenerationError`.
+- **Environment** (`setup_environment`, explicit button only, because it downloads the plan's packages from PyPI): `tools/pytest_runner.ensure_venv` creates `workspace/<project>/.venv` (gitignored) with `src/requirements.txt` + pytest (+ httpx for FastAPI); a stamp file skips reinstalling unchanged requirements.
+- **Run** (`run_tests`): `python -m pytest tests` in that venv as a subprocess (cwd = project, `PYTHONPATH=src`, no bytecode, no cache, 300 s timeout), results parsed from JUnit XML. Stored in `testing.json` with a fingerprint (`file_io.fingerprint`) of src/ and tests/.
+- **Fix loop** (`auto_fix`, at most `MAX_FIX_ROUNDS = 3`): triage call (`FixPlan`: analysis + at most 5 fixes, each file once, target "test" for tests/ and "code" otherwise, only known paths) with the failures, the failing test files, the code files named in the tracebacks and the tests' targets; then each named file is regenerated with the fix instructions (code through the P4 file agent, status "edited", static check re-run; tests status "fixed"); then the tests run again. Stops when green. Every round is stored and posted to the chat.
+- Code changed by P5 does not reopen P4 (P5 owns it, like P3 owns design refinement); changing tests or code after P5 approval reopens P5.
+- **Gate:** `REQUIRED_ARTEFACTS[P5] = testing.json` plus `GATE_CHECKS[P5]`: no pending test files, last run green and its fingerprint equals the current src/ + tests/.
+- Names starting with `test`/`Test` in production modules get `__test__ = False` (or are named `check_test_file`, `plan_model_for_tests`) so pytest does not collect them when tests import them.
+
 ### LLM layer (`core/llm.py`)
 - **Setup:** `configure_llm()` creates an `AsyncOpenAI` client for OpenRouter and registers it with the SDK as the default client. It also selects the `chat_completions` API and disables tracing.
   - The client's own retries are off (`max_retries=0`). Retrying happens only in this layer.
@@ -144,7 +159,7 @@ Data flow: UI → orchestrator (which phase is active) → phase agent → tools
 - Never commit `.env` or API keys. Read every setting through `core.config.get_settings()`. Never call `os.getenv` anywhere else.
 - Never hard-code the model name. Use `Settings.model`.
 - Never call `Runner.run` or the OpenAI client directly. Go through `core.llm`.
-- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p4.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
+- Unit tests must not hit the network or spend budget. Use the `fake_llm` fixture (`tests/conftest.py`), which scripts the replies of `core.llm._call_agent` and records the prompts, so tests go through the real `run_structured`. UI tests drive `app/main.py` with `streamlit.testing.v1.AppTest` (`tests/test_app_p1.py` … `test_app_p5.py`). `tests/conftest.py` has `spec_reply()` and a matching `design_reply()`; `tests/codegen_fixtures.py` has a matching code plan and file replies.
 - Workflow logic belongs in `core/*_flow.py`, never in `app/main.py`. The UI only calls flow functions and displays the results.
 - Agents write only inside `workspace/<project>/`, and they write through `tools/file_io` / `core/artefact_store`.
 - Diagrams are Mermaid source in `.mmd` files. Keep them parseable, since P7 drift detection relies on that.

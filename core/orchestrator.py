@@ -49,6 +49,7 @@ REQUIRED_ARTEFACTS: dict[Phase, list[str]] = {
                "design/sequence.mmd", "design/deployment.mmd"],
     Phase.P3: ["design/review.json"],
     Phase.P4: ["codegen.json"],
+    Phase.P5: ["testing.json"],
 }
 
 
@@ -82,10 +83,31 @@ def _p4_blockers(project_dir: Path) -> list[str]:
     return out
 
 
+def _p5_blockers(project_dir: Path) -> list[str]:
+    """P5 needs every test file and a green run of exactly the current src/ and tests/."""
+    from tools.file_io import fingerprint
+    path = project_dir / "testing.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if pending := [f["path"] for f in data.get("files", []) if f.get("status") == "pending"]:
+        return [f"{len(pending)} planned test file(s) not written yet"]
+    run = data.get("last_run")
+    if not run:
+        return ["the tests have not been run yet"]
+    out = []
+    if run.get("fingerprint") != fingerprint(project_dir):
+        out.append("code or tests changed since the last run (run the tests again)")
+    if run.get("timed_out") or run.get("failed") or run.get("errors") or not run.get("passed")             or run.get("exit_code") != 0:
+        out.append("the last test run was not green")
+    return out
+
+
 # Extra approval conditions beyond required files (read artefacts directly, no flow imports).
 GATE_CHECKS: dict[Phase, Callable[[Path], list[str]]] = {
     Phase.P3: _p3_blockers,
     Phase.P4: _p4_blockers,
+    Phase.P5: _p5_blockers,
 }
 
 

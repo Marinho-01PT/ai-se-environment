@@ -46,6 +46,19 @@ def exists(project_dir: Path, relative: str | Path) -> bool:
     return resolve(project_dir, relative).exists()
 
 
+def fingerprint(project_dir: Path, folders: tuple[str, ...] = ("src", "tests")) -> str:
+    """SHA-256 over the paths and contents of all files in `folders` (caches ignored)."""
+    import hashlib
+    digest = hashlib.sha256()
+    for folder in folders:
+        for rel in list_files(project_dir, folder):
+            if "__pycache__" in rel or rel.endswith(".pyc"):
+                continue
+            digest.update(rel.encode())
+            digest.update((Path(project_dir) / rel).read_bytes())
+    return digest.hexdigest()
+
+
 def list_files(project_dir: Path, relative: str | Path = ".", pattern: str = "*") -> list[str]:
     """Files under `relative` matching `pattern`, as POSIX paths relative to the project."""
     base = resolve(project_dir, relative) if str(relative) != "." else Path(project_dir).resolve()

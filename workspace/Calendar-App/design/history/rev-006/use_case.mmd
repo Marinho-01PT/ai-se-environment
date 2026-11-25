@@ -1,0 +1,36 @@
+flowchart LR
+  Owner["Actor: Calendar Owner"]
+  subgraph System["Calendar App"]
+    UC01(["UC-01 Create one-off event"])
+    UC02(["UC-02 Edit event"])
+    UC03(["UC-03 Delete event"])
+    UC04(["UC-04 View month calendar"])
+    UC05(["UC-05 View week calendar"])
+    UC06(["UC-06 Navigate periods"])
+    UC07(["UC-07 Create all-day event"])
+    UC08(["UC-08 Create weekly recurring event"])
+    UC09(["UC-09 Edit or delete single occurrence or whole series"])
+    UC10(["UC-10 Search events by title"])
+    UC11(["UC-11 Show event details"])
+    UC12(["UC-12 Show in-app reminder"])
+    UC13(["UC-13 Start the app"])
+  end
+  Owner --> UC01
+  Owner --> UC02
+  Owner --> UC03
+  Owner --> UC04
+  Owner --> UC05
+  Owner --> UC06
+  Owner --> UC07
+  Owner --> UC08
+  Owner --> UC09
+  Owner --> UC10
+  Owner --> UC11
+  Owner --> UC12
+  Owner --> UC13
+  UC07 -.->|"extend"| UC01
+  UC08 -.->|"extend"| UC01
+  UC09 -.->|"extend"| UC02
+  UC09 -.->|"extend"| UC03
+  UC11 -.->|"extend"| UC04
+  UC11 -.->|"extend"| UC05

@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph Laptop["Owner's laptop - loopback only"]
+    subgraph Chrome["Google Chrome browser"]
+      UI["CalendarPage frontend - HTML CSS JS"]
+    end
+    subgraph Backend["Python process on 127.0.0.1:8000"]
+      API["ApiServer - Flask REST API under /api"]
+      STATIC["Static file handler"]
+      SVC["EventService and RecurrenceService"]
+      REPO["EventRepository using sqlite3"]
+    end
+    DB[("SQLite file calendar.db")]
+  end
+  UI -->|"HTTP JSON to 127.0.0.1:8000"| API
+  UI -->|"HTTP GET static assets"| STATIC
+  API -->|"in-process calls"| SVC
+  SVC -->|"method calls"| REPO
+  REPO -->|"SQL"| DB

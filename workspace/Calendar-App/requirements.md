@@ -1,12 +1,12 @@
 # Requirements: Calendar-App
 
-_Revision 2 · updated 2026-11-23T16:54:25+00:00 · source: agent_
+_Revision 3 · updated 2026-11-25T20:06:24+00:00 · source: edit_
 
 <!-- Edit freely, but keep the structure: section headings, '### ID: Title' lines and the '- **Field:** value' lines. To add a requirement use '### NEW: Title'. Every requirement needs at least one 'N. **Given** ... **When** ... **Then** ...' line. -->
 
 ## Summary
 
-A single-user calendar web app that runs entirely on the user's local machine: a Python backend exposes a REST API on http://127.0.0.1:8000, stores events in a local SQLite database and serves a simple browser frontend. The user can create, edit and delete one-off, all-day and weekly recurring events, browse them in a month view and a week view, open an event's details, and find events by searching their titles. Reminders are shown in-app only; there are no accounts, no external calendar integrations, and no event data leaves the machine.
+A single-user calendar web app that runs entirely on the user's local machine: a Python backend exposes a REST API on http://127.0.0.1:8000, stores events in a local SQLite database and serves a simple browser frontend. The app can be started directly with Python or as a Docker container via docker compose. The user can create, edit and delete one-off, all-day and weekly recurring events, browse them in a month view and a week view, open an event's details, and find events by searching their titles. Reminders are shown in-app only; there are no accounts, no external calendar integrations, and no event data leaves the machine.
 
 ## Actors
 
@@ -200,6 +200,18 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 
 1. **Given** the app is open and an event "Team Sync" starts at 10:00 **When** the local clock reaches 10:00 **Then** a banner reading "Reminder: Team Sync" is shown inside the app window
 
+### REQ-017: Run the app with Docker
+
+- **Priority:** must
+- **Actors:** Calendar Owner
+- **Statement:** The system shall provide a Dockerfile and a docker-compose file so that the Calendar Owner can start the complete app with a single docker compose up command, with the SQLite database stored in a mounted volume and the app available at http://127.0.0.1:8000.
+- **Rationale:** The app must run outside the development environment in a reproducible way, without installing Python dependencies by hand.
+
+**Acceptance criteria**
+
+1. **Given** Docker is installed and the repository is checked out **When** the Calendar Owner runs docker compose up **Then** the app is available at http://127.0.0.1:8000 within 30 seconds and the month view of the current month is shown
+2. **Given** the app runs with docker compose **When** a GET request is issued to http://127.0.0.1:8000/api/events **Then** the response is HTTP 200 with a JSON list of events
+
 ## Non-Functional Requirements
 
 ### NFR-001: Month view render time
@@ -224,11 +236,12 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 ### NFR-003: No data loss across restarts
 
 - **Category:** reliability
-- **Statement:** The system shall keep 100% of committed events readable after a browser restart and after a stop and restart of the local backend; a test with 1,000 stored events shall show zero lost or altered records.
+- **Statement:** The system shall keep 100% of committed events readable after a browser restart and after a stop and restart of the local backend or its Docker container; a test with 1,000 stored events shall show zero lost or altered records.
 
 **Acceptance criteria**
 
 1. **Given** 1,000 events have been saved in the local SQLite database **When** the backend is stopped and restarted, the browser is closed and reopened, and the app is loaded **Then** all 1,000 events are readable with unchanged titles, dates and times within 3 seconds
+2. **Given** the app runs with docker compose and 10 events have been saved **When** the container is stopped with docker compose down and started again with docker compose up **Then** all 10 events are still listed, because the SQLite file is stored in a mounted volume
 
 ### NFR-004: Event data stays on the device
 
@@ -249,22 +262,22 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 
 1. **Given** Google Chrome in its current stable version **When** the flow create event, open month view, open week view, search is executed once **Then** all four flows succeed without a JavaScript console error
 
-### NFR-006: Local-only server binding
+### NFR-006: Local-only access
 
 - **Category:** security
-- **Statement:** The system shall bind the backend to the loopback interface 127.0.0.1 only, so that a connection attempt from another device on the same network is refused within 5 seconds while local requests succeed.
+- **Statement:** The system shall be reachable only from the local machine: run directly with Python, the backend binds to 127.0.0.1; run in Docker, it binds to 0.0.0.0 inside the container and the port is published only on the host loopback 127.0.0.1:8000. A connection attempt from another device on the same network is refused within 5 seconds while local requests succeed.
 
 **Acceptance criteria**
 
-1. **Given** the backend is running on port 8000 and another machine is on the same local network **When** a request is issued from that other machine to http://<host-ip>:8000/api/events **Then** the connection is refused within 5 seconds and no event data is returned
+1. **Given** the backend is running on port 8000, started either with Python or with docker compose, and another machine is on the same local network **When** a request is issued from that other machine to http://<host-ip>:8000/api/events **Then** the connection is refused within 5 seconds and no event data is returned
 2. **Given** the backend is running on port 8000 **When** a GET request is issued from the local machine to http://127.0.0.1:8000/api/events **Then** the response is HTTP 200 with a JSON list of events
 
 ## Assumptions
 
 - The calendar is single-user: there are no accounts, no login and no sharing; every event belongs to the one local user. _(source: unanswered_question; related: REQ-001, REQ-005, REQ-015, NFR-004)_
 - Data is stored locally on the user's machine in a SQLite database file accessed by the local Python backend; no remote or shared server (e.g. PostgreSQL) is used and the data survives restarts. _(source: unanswered_question; related: REQ-015, NFR-003)_
-- Architecture: a Python backend (lightweight web framework such as Flask or FastAPI with the standard sqlite3 module) exposes a JSON REST API under /api on http://127.0.0.1:8000 and serves the static browser frontend (HTML/CSS/JavaScript) from the same origin; the port is configurable via a command-line flag and the app runs as a single local process. _(source: inferred; related: REQ-015, NFR-001, NFR-002, NFR-003, NFR-004, NFR-006)_
-- The Calendar Owner starts the backend manually (e.g. python app.py) before opening the app in the browser; automatic start as a system service or daemon is not provided. _(source: inferred; related: REQ-015, NFR-003)_
+- Architecture: a Python backend (lightweight web framework such as Flask or FastAPI with the standard sqlite3 module) exposes a JSON REST API under /api on http://127.0.0.1:8000 and serves the static browser frontend (HTML/CSS/JavaScript) from the same origin; the host, port and database path are configurable via environment variables and the app runs as a single process, either directly or in one Docker container. _(source: inferred; related: REQ-015, NFR-001, NFR-002, NFR-003, NFR-004, NFR-006)_
+- The app is started either with python app.py or with docker compose up; the container publishes port 8000 only on the host loopback (127.0.0.1:8000) and stores the SQLite file in a mounted volume. Automatic start as a system service or daemon is not provided. _(source: inferred; related: REQ-015, NFR-003, NFR-006)_
 - No external integrations exist in the first version: no Google Calendar or Microsoft 365 sync, no email invitations and no push or desktop notifications; reminders are displayed inside the app only. _(source: unanswered_question; related: REQ-016, NFR-004)_
 - Recurrence is limited to a single weekly rule anchored on the weekday of the start date with a fixed interval of one week; daily, monthly, yearly and custom-interval rules are not supported. _(source: inferred; related: REQ-010, REQ-011, REQ-012)_
 - The weekly recurrence rule is stored once on the series event; the backend computes the occurrences on request, and single-occurrence edits or deletions are stored as exception records that reference the series and the original occurrence date. _(source: inferred; related: REQ-010, REQ-011, REQ-012)_
@@ -273,7 +286,7 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 - Search covers the event title only (as requested) and does not search descriptions. _(source: inferred; related: REQ-013)_
 - Deleting an event is permanent; there is no trash bin, archive or undo. _(source: inferred; related: REQ-005)_
 - Timed events spanning several days are shown in each covered day cell of the month view, but the week view only renders the part of an event that falls inside the displayed week. _(source: inferred; related: REQ-006, REQ-007)_
-- The local REST API has no authentication or user accounts, because only the Calendar Owner on the same machine can reach it and the server binds to 127.0.0.1 only. _(source: inferred; related: NFR-004, NFR-006)_
+- The local REST API has no authentication or user accounts, because only the Calendar Owner on the same machine can reach it (see NFR-006). _(source: inferred; related: NFR-004, NFR-006)_
 - Because there is only one local user, the backend handles requests sequentially without multi-user locking or concurrency control; simultaneous use from several browsers is not supported. _(source: inferred; related: REQ-015, NFR-003)_
 - Browsers other than the current stable Google Chrome are not supported or tested in the first version. _(source: inferred; related: NFR-005)_
 
@@ -291,5 +304,5 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 - Agenda, day or year views, and printing
 - Native mobile or desktop applications
 - Browser-only storage (IndexedDB or localStorage) as the primary event store
-- Automatic start of the backend as a system service or daemon, and Docker or installer packaging
+- Automatic start of the backend as a system service or daemon, and installer packaging
 - Support for browsers other than the current stable Google Chrome

@@ -1,0 +1,141 @@
+{
+  "design_revision": 5,
+  "created_at": "2026-11-25T20:30:59+00:00",
+  "assessment": "The design is coherent and close to implementable: the layering (frontend -> ApiServer -> EventService -> RecurrenceService/EventRepository) is respected, EventRepository is the only class touching SQLite, and the must requirements all have classes and methods. The main risks are a few gaps that would make generated code fail or misbehave: RecurrenceRule.validate() cannot see the series start date, EventService never loads or constructs the Event before validating/updating, and the reminder loop has no source of occurrences and no duplicate suppression.",
+  "suggestions": [
+    {
+      "id": "S-01",
+      "source": "review",
+      "category": "consistency",
+      "severity": "high",
+      "title": "Give RecurrenceRule.validate() access to the series start",
+      "rationale": "The note on RecurrenceRule says validate() raises when until_date is before the series start date, but RecurrenceRule has no start attribute and no parameter, so the generated validate(self) cannot perform that check. Event owns the start, so the rule alone cannot enforce it.",
+      "proposed_change": "Change the class diagram method to `+validate(start: datetime) None` on RecurrenceRule (or move the until_date-before-start check into Event.validate() and keep RecurrenceRule.validate() limited to frequency, exactly-one-limit and count >= 1). Update the Event.validate() note and the sequence message `E->>RR: validate()` to pass the event start.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-010",
+        "REQ-014"
+      ],
+      "status": "applied",
+      "applied_in": 6
+    },
+    {
+      "id": "S-02",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "high",
+      "title": "Load or construct the Event before validating in EventService",
+      "rationale": "The sequence goes straight from EventService.create_event(data) to `S->>E: validate()` and from update_event to `S->>R: update(event)` without ever building or loading the Event. EventService.update_event/delete_event also need the stored event to decide whether scope handling applies. A code generator has no source for the Event instance.",
+      "proposed_change": "Add `Event(data)` construction in EventService.create_event and `S->>R: find_by_id(event_id)` followed by applying the changed fields in EventService.update_event and EventService.delete_event before validate()/update()/save_exception(). Add the corresponding messages to the UC-01 and UC-09 sequence blocks.",
+      "affects": [
+        "sequence",
+        "class"
+      ],
+      "req_ids": [
+        "REQ-001",
+        "REQ-004",
+        "REQ-005",
+        "REQ-012"
+      ],
+      "status": "applied",
+      "applied_in": 6
+    },
+    {
+      "id": "S-03",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Define the not-found error path",
+      "rationale": "EventRepository.find_by_id returns Event, but nothing states what happens when the id does not exist; the sequence shows `R-->>S: Event` unconditionally. ApiServer has no handler mapping an error to a 404 JSON response, so update/delete/detail on a missing id is undefined.",
+      "proposed_change": "Add a `NotFoundError` exception, have EventService.get_event/update_event/delete_event raise it when find_by_id returns None, and add an ApiServer error handler that returns HTTP 404 with a JSON error body. Add the alt branch to the UC-11 and UC-09 sequence blocks.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-004",
+        "REQ-005",
+        "REQ-014"
+      ],
+      "status": "applied",
+      "applied_in": 7
+    },
+    {
+      "id": "S-04",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Feed and de-duplicate the reminder check",
+      "rationale": "The reminder block calls `UI->>RB: check_due(occurrences)` but nothing ever produces those occurrences; the reminder path makes no API call. ReminderBanner also has no state to remember which occurrences were already announced, so the banner would re-fire on every timer tick.",
+      "proposed_change": "Add `CalendarPage.poll_reminders() None` that calls `ApiServer.get_events(now, now + interval)` and passes the result to `ReminderBanner.check_due(occurrences)`; add a `notified_keys: set` attribute to ReminderBanner keyed by (event_id, occurrence_date) so each occurrence is shown once. Add the `UI->>API: get_events(...)` message to the UC-12 sequence block.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-016"
+      ],
+      "status": "applied",
+      "applied_in": 7
+    },
+    {
+      "id": "S-05",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Derive the recurrence weekday from the start date",
+      "rationale": "REQ-010 and the assumptions anchor the weekly rule on the weekday of the event's start date, but no method sets RecurrenceRule.weekday and RecurrenceRule.validate() does not check it. Without this, expansion cannot know which day to repeat on.",
+      "proposed_change": "In Event.validate(), when a recurrence rule is present, set `recurrence.weekday = start.weekday()` before calling `recurrence.validate(start)`; alternatively add `RecurrenceRule.for_start(start: datetime)` and use it in EventService.create_event/update_event. Mention the assignment in the Event.validate() note.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-010",
+        "REQ-011"
+      ],
+      "status": "applied",
+      "applied_in": 6
+    },
+    {
+      "id": "S-06",
+      "source": "review",
+      "category": "consistency",
+      "severity": "medium",
+      "title": "Align EventFormDialog.open_edit with the sequence",
+      "rationale": "EventFormDialog's responsibility says it loads an existing event through the API, but the sequence has CalendarPage call `get_event(event_id)` and then `Form.open_edit(event_id)`; the generated form would fetch a second time or receive an id it cannot display.",
+      "proposed_change": "Change the signature to `+open_edit(event: dict) None` and have CalendarPage pass the JSON it already fetched, or keep `open_edit(event_id)` and move the `UI->>API: get_event(event_id)` call into the form. Update the class diagram and the UC-11 sequence block to match.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-014"
+      ],
+      "status": "applied",
+      "applied_in": 7
+    },
+    {
+      "id": "S-07",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Delete exception rows when a series is deleted",
+      "rationale": "EventRepository.delete(event_id) only removes the event, while EventException rows reference the series. Deleting a series would leave orphaned exceptions that could resurface or break the next find_exceptions_for batch.",
+      "proposed_change": "Specify that EventRepository.delete(event_id) also deletes all rows in event_exceptions for that event id (single transaction, or ON DELETE CASCADE in the schema), and state this in the EventRepository note.",
+      "affects": [
+        "class"
+      ],
+      "req_ids": [
+        "REQ-005",
+        "REQ-012",
+        "NFR-003"
+      ],
+      "status": "applied",
+      "applied_in": 6
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+sequenceDiagram
+  actor Owner as Calendar Owner
+  participant UI as CalendarPage
+  participant Form as EventFormDialog
+  participant API as ApiServer
+  participant S as EventService
+  participant RS as RecurrenceService
+  participant R as EventRepository
+  participant E as Event
+  Note over Owner,E: UC-01 Create one-off or all-day event - REQ-001 REQ-002 REQ-003 REQ-009 REQ-015
+  Owner->>UI: click New event
+  UI->>Form: open_create(default_date)
+  Owner->>Form: submit title start end all_day description
+  Form->>API: post_event(data)
+  API->>S: create_event(data)
+  S->>E: validate()
+  alt title empty or longer than 120 characters
+    E-->>S: raise ValidationError
+    S-->>API: 400 with Title is required or Title must be at most 120 characters
+    API-->>Form: error JSON
+    Form-->>Owner: show title validation message
+  else end not after start and all_day is false
+    E-->>S: raise ValidationError
+    S-->>API: 400 with End must be after start
+    API-->>Form: error JSON
+    Form-->>Owner: show End must be after start
+  else valid input
+    opt all_day is true
+      E->>E: normalise start to 00:00 of the date and end to 00:00 of the next date
+    end
+    E-->>S: validation passed
+    S->>R: save(event)
+    R-->>S: Event with id
+    S-->>API: Event
+    API-->>Form: 201 Created
+    Form-->>UI: saved - reload current view
+    UI->>API: get_events(range_start, range_end)
+    API->>S: list_occurrences(range_start, range_end)
+    S->>R: find_in_range(range_start, range_end)
+    R-->>S: overlapping plain events plus intersecting recurring series
+    loop each returned event
+      S->>RS: expand(event, range_start, range_end)
+      RS-->>S: list of Occurrence
+    end
+    S-->>API: list of Occurrence
+    API-->>UI: JSON occurrences
+    UI-->>Owner: render the month grid with the new event title
+  end
+  Note over Owner,E: UC-04 View month calendar - REQ-006 REQ-011 NFR-001
+  Owner->>UI: open month view for the selected month
+  UI->>API: get_events(month_start, month_end)
+  API->>S: list_occurrences(month_start, month_end)
+  S->>R: find_in_range(month_start, month_end)
+  R-->>S: overlapping plain events plus intersecting recurring series
+  loop each returned event
+    S->>RS: expand(event, month_start, month_end)
+    RS-->>S: list of Occurrence
+  end
+  loop each weekly recurring series
+    S->>R: find_exceptions(event_id)
+    R-->>S: list of EventException
+    S->>RS: apply_exceptions(occurrences, exceptions)
+    RS-->>S: list of Occurrence
+  end
+  S-->>API: list of Occurrence
+  API-->>UI: JSON occurrences
+  UI-->>Owner: draw the 7 column month grid with event titles in every covered day cell
+  Note over Owner,E: UC-11 Show event details - REQ-014
+  Owner->>UI: select an event in the month or week view
+  UI->>API: get_event(event_id)
+  API->>S: get_event(event_id)
+  S->>R: find_by_id(event_id)
+  R-->>S: Event
+  S-->>API: Event with description and recurrence
+  API-->>UI: JSON event with description and recurrence
+  UI->>Form: open_edit(event_id)
+  Form-->>Owner: show title date time or all day recurrence rule and description
+  Note over Owner,E: UC-09 Edit a single occurrence or the whole series - REQ-012
+  Owner->>Form: change fields and choose the scope
+  Form->>API: put_event(event_id, data, scope, occurrence_date)
+  API->>S: update_event(event_id, data, scope, occurrence_date)
+  alt scope is single
+    S->>R: save_exception(EventException for occurrence_date with override_data)
+    R-->>S: stored exception
+  else scope is series
+    S->>R: update(event)
+    R-->>S: Event
+  end
+  S-->>API: Event
+  API-->>Form: 200 OK
+  Form-->>Owner: show the saved event

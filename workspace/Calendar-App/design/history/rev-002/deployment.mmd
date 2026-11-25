@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph Host["Owner's laptop - reachable on loopback only"]
+    Browser["Google Chrome - CalendarPage frontend HTML CSS JS"]
+    PYRUN["Alternative start python app.py binding 127.0.0.1:8000"]
+    subgraph Container["Docker container started with docker compose up - binds 0.0.0.0:8000 inside"]
+      API["ApiServer - Flask REST API under /api on port 8000"]
+      STATIC["Static file handler"]
+      SVC["EventService and RecurrenceService"]
+      REPO["EventRepository using sqlite3"]
+    end
+    VOL[("Host volume mount - calendar.db file")]
+  end
+  Browser -->|"HTTP JSON to 127.0.0.1:8000 published only on host loopback"| API
+  Browser -->|"HTTP GET static assets"| STATIC
+  PYRUN -.->|"serves the same app without Docker"| API
+  API -->|"in-process calls"| SVC
+  SVC -->|"method calls"| REPO
+  REPO -->|"SQL to the database file in the mounted volume"| VOL

@@ -114,6 +114,171 @@
         "revision": 1
       },
       "ts": "2026-11-25T10:31:56+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "edit",
+      "text": "Edited requirements.md manually (revision 3).",
+      "phase": "P1",
+      "payload": {
+        "revision": 3
+      },
+      "ts": "2026-11-25T20:06:24+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Requirements changed to revision 3: REQ-017 adds Docker deployment, NFR-003 and NFR-006\nwere updated. Update the design: cover REQ-017 with a new use case \"Start the app\".\nIn the deployment diagram, the app runs in a Docker container that binds 0.0.0.0\ninside the container, the port is published only on the host as 127.0.0.1:8000, and\ncalendar.db is stored in a mounted volume (on the host). Keep all existing use case IDs\nand class names.",
+      "phase": "P2",
+      "payload": {},
+      "ts": "2026-11-25T20:07:34+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 2: 13 use cases, 12 classes, 4 diagrams. The design stays a small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer that is reachable only on the host loopback 127.0.0.1:8000, and which delegates to EventService for validation, CRUD, occurrence listing and title search. RecurrenceService expands weekly series into Occurrence objects and applies EventException records for single-occurrence edits and deletions, while EventRepository is the only class that touches the local SQLite file through sqlite3. Revision 3 adds a start-up use case: the same single-process backend runs either directly with python app.py bound to 127.0.0.1 or inside one Docker container that listens on 0.0.0.0:8000 with the port published only on the host loopback and calendar.db kept in a mounted host volume. No data ever leaves the machine, and no new classes were needed because the delivery change is a packaging decision. See the Design tab.",
+      "phase": "P2",
+      "payload": {
+        "revision": 2
+      },
+      "ts": "2026-11-25T20:08:03+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "review",
+      "text": "Review of design revision 2: 8 suggestion(s) (0 from automatic checks). The design is well-scoped, keeps the layering clean (browser \u2192 ApiServer \u2192 EventService \u2192 RecurrenceService/EventRepository, with EventRepository as the only storage toucher) and covers almost every must requirement with concrete classes. The main risks are message-level gaps that would produce non-working code: the edit endpoint has no occurrence-scope parameter, Occurrence does not carry the description/recurrence needed by the detail view, and the range query does not say how recurring series that started before the visible period are found. The sequence diagram only traces create and month view, so delete, scoped edit, search and reminder paths are unverified. Decide on each one in the Design tab \u2192 Review.",
+      "phase": "P3",
+      "payload": {
+        "design_revision": 2
+      },
+      "ts": "2026-11-25T20:18:45+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Apply these accepted review suggestions:\n- S-01 Give put_event/update_event the scope and occurrence_date parameters: Change ApiServer.put_event(event_id: int, data: dict, scope: str, occurrence_date: date | None) -> dict and EventService.update_event(event_id: int, data: dict, scope: str, occurrence_date: date | None) -> Event; when scope == 'single', EventService builds an EventException(event_id, occurrence_date, cancelled=False, override_data=changed fields) and calls EventRepository.save_exception instead of update.\n- S-02 Add description and recurrence to Occurrence and expose GET /api/events/<id>: Add attributes description: str and recurrence: RecurrenceRule | None to Occurrence and include them in Occurrence.to_dict(). Add ApiServer.get_event(event_id: int) -> dict delegating to EventService.get_event, and have CalendarPage.select_event and EventFormDialog.open_edit call it (or read the two new occurrence fields directly for the detail view).\n- S-03 Define find_in_range for recurring series and convert plain events to Occurrence: Specify EventRepository.find_in_range(range_start, range_end) as returning (a) events with no recurrence rule whose span overlaps the range, and (b) all recurring events whose series window (start \u2264 range_end and until_date is null or \u2265 range_start) intersects the range. Add a sequence step in UC-04/UC-05 where EventService maps each non-recurring Event to a single Event 'Occurrence' via RecurrenceService.expand(event, range_start, range_end) before returning the list.\n- S-04 Specify the all-day start/end convention in Event.validate: Document and implement in Event.validate: when all_day is true, start is 00:00 of the chosen date and end is 00:00 of the following date (or 23:59:59 of the same date), the end-after-start check uses these normalised values, and the 400 branch is only raised when all_day is false. Add the all_day branch to the UC-01 sequence fragment.",
+      "phase": "P3",
+      "payload": {
+        "suggestions": [
+          "S-01",
+          "S-02",
+          "S-03",
+          "S-04"
+        ]
+      },
+      "ts": "2026-11-25T20:23:00+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 3: 13 use cases, 12 classes, 4 diagrams. The design remains a small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into Occurrence objects, turns plain events into a single occurrence and applies EventException records for single-occurrence edits and deletions, while EventRepository is the only class that touches the local SQLite file via sqlite3. Revision 4 applies the review suggestions: scope and occurrence_date flow through update_event/put_event so single-occurrence edits are stored as exceptions, Occurrence carries description and recurrence and is available through GET /api/events/<id>, find_in_range explicitly returns overlapping plain events plus intersecting series, and Event.validate normalises all-day start and end before the time-range check. No new classes were needed. See the Design tab.",
+      "phase": "P3",
+      "payload": {
+        "revision": 3
+      },
+      "ts": "2026-11-25T20:23:47+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Apply these accepted review suggestions:\n- S-05 Validate the weekly recurrence limit and run validation on update too: Add RecurrenceRule.validate() that raises ValidationError when frequency != 'weekly', or when exactly one of until_date/count is not set (message e.g. 'Recurrence needs an end date or a count'). Call it from Event.validate() so both EventService.create_event and EventService.update_event reject invalid rules with a 400.\n- S-06 Add sequence fragments for delete, scoped edit, search and reminder: Extend the sequence diagram with: (a) delete: EventFormDialog.confirm_delete() \u2192 ApiServer.delete_event(event_id, scope, occurrence_date) \u2192 EventService.delete_event; (b) scoped edit: EventFormDialog.ask_scope() \u2192 ApiServer.put_event(event_id, data, scope, occurrence_date); (c) search: SearchPanel.search(query) \u2192 ApiServer.get_search(query) \u2192 EventService.search_events(query) \u2192 EventRepository.search_by_title(query); (d) reminder: add CalendarPage.start_reminders(interval_ms: int) that calls ReminderBanner.check_due(occurrences) each tick using the currently loaded occurrences.\n- S-07 Fetch exceptions in one query instead of per series: Add EventRepository.find_exceptions_for(event_ids: list[int]) -> dict[int, list[EventException]] and have EventService call it once after find_in_range, then pass each series' exception list to RecurrenceService.apply_exceptions; drop the per-event find_exceptions call from the UC-04 sequence loop (keep find_exceptions(event_id) only if another caller needs it).\n- S-08 Separate the python app.py start path from the Docker container node: Move the ApiServer, static handler, services and repository into a neutral 'App process' subgraph, and draw two alternative deploy nodes around it: 'Docker container (binds 0.0.0.0:8000, port published as 127.0.0.1:8000, calendar.db in host volume)' and 'python app.py (binds 127.0.0.1:8000, calendar.db at configured DB path)', both feeding the same EventRepository \u2192 SQLite file node.",
+      "phase": "P3",
+      "payload": {
+        "suggestions": [
+          "S-05",
+          "S-06",
+          "S-07",
+          "S-08"
+        ]
+      },
+      "ts": "2026-11-25T20:25:40+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 4: 13 use cases, 12 classes, 4 diagrams. Revision 5 keeps the same small layered local web app: the static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into occurrences and applies EventException records, while EventRepository is the only class touching the local SQLite file. The accepted suggestions are applied: RecurrenceRule gains validate() which Event.validate() calls so create and update both reject invalid weekly rules, the sequence diagram gains delete, scoped-edit, search and reminder fragments with CalendarPage.start_reminders, exceptions are fetched in one batch via EventRepository.find_exceptions_for, and the deployment diagram separates the neutral app process from the Docker and python app.py start nodes. No new classes were needed. See the Design tab.",
+      "phase": "P3",
+      "payload": {
+        "revision": 4
+      },
+      "ts": "2026-11-25T20:26:10+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Three corrections:\n1. RecurrenceRule.validate() logic is inverted. A weekly rule is valid when exactly one\n   of until_date and count is set. Raise ValidationError \"Recurrence needs an end date or\n   a count\" when neither or both are set, or when count < 1, or when until_date is before\n   the start date. Fix the note accordingly.\n2. Remove the \"include\" relation from UC-13 Start the app to UC-04 View month calendar;\n   starting the app does not include viewing the month.\n3. Add multiplicities to all associations in the class diagram (e.g. CalendarPage \"1\" -->\n   \"1\" EventFormDialog, EventService \"1\" --> \"1\" EventRepository).\nKeep all IDs and class names.",
+      "phase": "P3",
+      "payload": {},
+      "ts": "2026-11-25T20:27:28+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 5: 13 use cases, 12 classes, 4 diagrams. Revision 6 keeps the same small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into occurrences and applies EventException records, while EventRepository is the only class touching the local SQLite file. The feedback is applied: RecurrenceRule.validate() now accepts a rule only when exactly one of until_date and count is set (raising the end-date-or-count error for neither, both, count below 1 or an until_date before the start date), the incorrect include relation from UC-13 to UC-04 is removed, and every association in the class diagram now carries multiplicities. No new classes were needed. See the Design tab.",
+      "phase": "P3",
+      "payload": {
+        "revision": 5
+      },
+      "ts": "2026-11-25T20:27:50+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "review",
+      "text": "Review of design revision 5: 7 suggestion(s) (0 from automatic checks). The design is coherent and close to implementable: the layering (frontend -> ApiServer -> EventService -> RecurrenceService/EventRepository) is respected, EventRepository is the only class touching SQLite, and the must requirements all have classes and methods. The main risks are a few gaps that would make generated code fail or misbehave: RecurrenceRule.validate() cannot see the series start date, EventService never loads or constructs the Event before validating/updating, and the reminder loop has no source of occurrences and no duplicate suppression. Decide on each one in the Design tab \u2192 Review.",
+      "phase": "P3",
+      "payload": {
+        "design_revision": 5
+      },
+      "ts": "2026-11-25T20:30:59+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Apply these accepted review suggestions:\n- S-01 Give RecurrenceRule.validate() access to the series start: Change the class diagram method to `+validate(start: datetime) None` on RecurrenceRule (or move the until_date-before-start check into Event.validate() and keep RecurrenceRule.validate() limited to frequency, exactly-one-limit and count >= 1). Update the Event.validate() note and the sequence message `E->>RR: validate()` to pass the event start.\n- S-02 Load or construct the Event before validating in EventService: Add `Event(data)` construction in EventService.create_event and `S->>R: find_by_id(event_id)` followed by applying the changed fields in EventService.update_event and EventService.delete_event before validate()/update()/save_exception(). Add the corresponding messages to the UC-01 and UC-09 sequence blocks.\n- S-05 Derive the recurrence weekday from the start date: In Event.validate(), when a recurrence rule is present, set `recurrence.weekday = start.weekday()` before calling `recurrence.validate(start)`; alternatively add `RecurrenceRule.for_start(start: datetime)` and use it in EventService.create_event/update_event. Mention the assignment in the Event.validate() note.\n- S-07 Delete exception rows when a series is deleted: Specify that EventRepository.delete(event_id) also deletes all rows in event_exceptions for that event id (single transaction, or ON DELETE CASCADE in the schema), and state this in the EventRepository note.",
+      "phase": "P3",
+      "payload": {
+        "suggestions": [
+          "S-01",
+          "S-02",
+          "S-05",
+          "S-07"
+        ]
+      },
+      "ts": "2026-11-25T20:33:36+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 6: 13 use cases, 12 classes, 4 diagrams. Revision 7 keeps the same small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into occurrences and applies EventException records, while EventRepository is the only class touching the local SQLite file. The feedback is applied: RecurrenceRule.validate(start) now receives the series start and owns the until_date-before-start check, Event.validate() derives the recurrence weekday from the start date, EventService constructs or loads the Event before validating and mutating it, and EventRepository.delete() removes the series' exception rows in the same transaction. No new classes were needed. See the Design tab.",
+      "phase": "P3",
+      "payload": {
+        "revision": 6
+      },
+      "ts": "2026-11-25T20:34:30+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "feedback",
+      "text": "Apply these accepted review suggestions:\n- S-03 Define the not-found error path: Add a `NotFoundError` exception, have EventService.get_event/update_event/delete_event raise it when find_by_id returns None, and add an ApiServer error handler that returns HTTP 404 with a JSON error body. Add the alt branch to the UC-11 and UC-09 sequence blocks.\n- S-04 Feed and de-duplicate the reminder check: Add `CalendarPage.poll_reminders() None` that calls `ApiServer.get_events(now, now + interval)` and passes the result to `ReminderBanner.check_due(occurrences)`; add a `notified_keys: set` attribute to ReminderBanner keyed by (event_id, occurrence_date) so each occurrence is shown once. Add the `UI->>API: get_events(...)` message to the UC-12 sequence block.\n- S-06 Align EventFormDialog.open_edit with the sequence: Change the signature to `+open_edit(event: dict) None` and have CalendarPage pass the JSON it already fetched, or keep `open_edit(event_id)` and move the `UI->>API: get_event(event_id)` call into the form. Update the class diagram and the UC-11 sequence block to match.",
+      "phase": "P3",
+      "payload": {
+        "suggestions": [
+          "S-03",
+          "S-04",
+          "S-06"
+        ]
+      },
+      "ts": "2026-11-25T20:35:06+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "design",
+      "text": "Design revision 7: 13 use cases, 13 classes, 4 diagrams. Revision 8 keeps the small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into occurrences and applies EventException records, while EventRepository is the only class touching the local SQLite file. The feedback is applied: a NotFoundError plus a 404 JSON handler covers missing events, CalendarPage.poll_reminders feeds due occurrences to ReminderBanner which de-duplicates by notified_keys, and EventFormDialog.open_edit now receives the already-fetched event JSON. See the Design tab.",
+      "phase": "P3",
+      "payload": {
+        "revision": 7
+      },
+      "ts": "2026-11-25T20:36:05+00:00"
     }
   ]
 }

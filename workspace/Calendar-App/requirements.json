@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 2,
-  "updated_at": "2026-11-23T16:54:25+00:00",
-  "source": "agent",
+  "revision": 3,
+  "updated_at": "2026-11-25T20:06:24+00:00",
+  "source": "edit",
   "spec": {
     "status": "requirements",
-    "summary": "A single-user calendar web app that runs entirely on the user's local machine: a Python backend exposes a REST API on http://127.0.0.1:8000, stores events in a local SQLite database and serves a simple browser frontend. The user can create, edit and delete one-off, all-day and weekly recurring events, browse them in a month view and a week view, open an event's details, and find events by searching their titles. Reminders are shown in-app only; there are no accounts, no external calendar integrations, and no event data leaves the machine.",
+    "summary": "A single-user calendar web app that runs entirely on the user's local machine: a Python backend exposes a REST API on http://127.0.0.1:8000, stores events in a local SQLite database and serves a simple browser frontend. The app can be started directly with Python or as a Docker container via docker compose. The user can create, edit and delete one-off, all-day and weekly recurring events, browse them in a month view and a week view, open an event's details, and find events by searching their titles. Reminders are shown in-app only; there are no accounts, no external calendar integrations, and no event data leaves the machine.",
     "actors": [
       {
         "name": "Calendar Owner",
@@ -335,6 +335,28 @@
             "then": "a banner reading \"Reminder: Team Sync\" is shown inside the app window"
           }
         ]
+      },
+      {
+        "id": "REQ-017",
+        "title": "Run the app with Docker",
+        "statement": "The system shall provide a Dockerfile and a docker-compose file so that the Calendar Owner can start the complete app with a single docker compose up command, with the SQLite database stored in a mounted volume and the app available at http://127.0.0.1:8000.",
+        "actors": [
+          "Calendar Owner"
+        ],
+        "priority": "must",
+        "rationale": "The app must run outside the development environment in a reproducible way, without installing Python dependencies by hand.",
+        "acceptance_criteria": [
+          {
+            "given": "Docker is installed and the repository is checked out",
+            "when": "the Calendar Owner runs docker compose up",
+            "then": "the app is available at http://127.0.0.1:8000 within 30 seconds and the month view of the current month is shown"
+          },
+          {
+            "given": "the app runs with docker compose",
+            "when": "a GET request is issued to http://127.0.0.1:8000/api/events",
+            "then": "the response is HTTP 200 with a JSON list of events"
+          }
+        ]
       }
     ],
     "non_functional": [
@@ -373,12 +395,17 @@
         "id": "NFR-003",
         "title": "No data loss across restarts",
         "category": "reliability",
-        "statement": "The system shall keep 100% of committed events readable after a browser restart and after a stop and restart of the local backend; a test with 1,000 stored events shall show zero lost or altered records.",
+        "statement": "The system shall keep 100% of committed events readable after a browser restart and after a stop and restart of the local backend or its Docker container; a test with 1,000 stored events shall show zero lost or altered records.",
         "acceptance_criteria": [
           {
             "given": "1,000 events have been saved in the local SQLite database",
             "when": "the backend is stopped and restarted, the browser is closed and reopened, and the app is loaded",
             "then": "all 1,000 events are readable with unchanged titles, dates and times within 3 seconds"
+          },
+          {
+            "given": "the app runs with docker compose and 10 events have been saved",
+            "when": "the container is stopped with docker compose down and started again with docker compose up",
+            "then": "all 10 events are still listed, because the SQLite file is stored in a mounted volume"
           }
         ]
       },
@@ -415,12 +442,12 @@
       },
       {
         "id": "NFR-006",
-        "title": "Local-only server binding",
+        "title": "Local-only access",
         "category": "security",
-        "statement": "The system shall bind the backend to the loopback interface 127.0.0.1 only, so that a connection attempt from another device on the same network is refused within 5 seconds while local requests succeed.",
+        "statement": "The system shall be reachable only from the local machine: run directly with Python, the backend binds to 127.0.0.1; run in Docker, it binds to 0.0.0.0 inside the container and the port is published only on the host loopback 127.0.0.1:8000. A connection attempt from another device on the same network is refused within 5 seconds while local requests succeed.",
         "acceptance_criteria": [
           {
-            "given": "the backend is running on port 8000 and another machine is on the same local network",
+            "given": "the backend is running on port 8000, started either with Python or with docker compose, and another machine is on the same local network",
             "when": "a request is issued from that other machine to http://<host-ip>:8000/api/events",
             "then": "the connection is refused within 5 seconds and no event data is returned"
           },
@@ -452,7 +479,7 @@
         ]
       },
       {
-        "text": "Architecture: a Python backend (lightweight web framework such as Flask or FastAPI with the standard sqlite3 module) exposes a JSON REST API under /api on http://127.0.0.1:8000 and serves the static browser frontend (HTML/CSS/JavaScript) from the same origin; the port is configurable via a command-line flag and the app runs as a single local process.",
+        "text": "Architecture: a Python backend (lightweight web framework such as Flask or FastAPI with the standard sqlite3 module) exposes a JSON REST API under /api on http://127.0.0.1:8000 and serves the static browser frontend (HTML/CSS/JavaScript) from the same origin; the host, port and database path are configurable via environment variables and the app runs as a single process, either directly or in one Docker container.",
         "source": "inferred",
         "related": [
           "REQ-015",
@@ -464,11 +491,12 @@
         ]
       },
       {
-        "text": "The Calendar Owner starts the backend manually (e.g. python app.py) before opening the app in the browser; automatic start as a system service or daemon is not provided.",
+        "text": "The app is started either with python app.py or with docker compose up; the container publishes port 8000 only on the host loopback (127.0.0.1:8000) and stores the SQLite file in a mounted volume. Automatic start as a system service or daemon is not provided.",
         "source": "inferred",
         "related": [
           "REQ-015",
-          "NFR-003"
+          "NFR-003",
+          "NFR-006"
         ]
       },
       {
@@ -538,7 +566,7 @@
         ]
       },
       {
-        "text": "The local REST API has no authentication or user accounts, because only the Calendar Owner on the same machine can reach it and the server binds to 127.0.0.1 only.",
+        "text": "The local REST API has no authentication or user accounts, because only the Calendar Owner on the same machine can reach it (see NFR-006).",
         "source": "inferred",
         "related": [
           "NFR-004",
@@ -574,16 +602,16 @@
       "Agenda, day or year views, and printing",
       "Native mobile or desktop applications",
       "Browser-only storage (IndexedDB or localStorage) as the primary event store",
-      "Automatic start of the backend as a system service or daemon, and Docker or installer packaging",
+      "Automatic start of the backend as a system service or daemon, and installer packaging",
       "Support for browsers other than the current stable Google Chrome"
     ]
   },
   "id_registry": {
-    "next_req": 17,
+    "next_req": 18,
     "next_nfr": 7,
     "retired": []
   },
   "changes": [
-    "added NFR-006: Local-only server binding"
+    "added REQ-017: Run the app with Docker"
   ]
 }

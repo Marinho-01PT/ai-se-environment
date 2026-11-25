@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph Host["Owner's laptop - reachable on loopback only"]
+    Browser["Google Chrome - calendar frontend HTML CSS JS"]
+    subgraph App["App process - single Python process serving the frontend and the API"]
+      API["ApiServer - Flask REST API under /api on port 8000"]
+      STATIC["Static file handler"]
+      SVC["EventService and RecurrenceService"]
+      REPO["EventRepository using sqlite3"]
+    end
+    DOCKER["Docker container - docker compose up - binds 0.0.0.0:8000 inside the container with the port published only as 127.0.0.1:8000, calendar.db kept in a mounted host volume"]
+    PYTHON["python app.py - binds 127.0.0.1:8000 directly and uses calendar.db at the configured DB path"]
+    DB[("Local SQLite file calendar.db")]
+  end
+  Browser -->|"HTTP JSON to 127.0.0.1:8000"| API
+  Browser -->|"HTTP GET static assets"| STATIC
+  DOCKER -.->|"starts the same app process"| App
+  PYTHON -.->|"alternative start of the same app process"| App
+  API -->|"in-process calls"| SVC
+  SVC -->|"method calls"| REPO
+  REPO -->|"SQL through sqlite3"| DB

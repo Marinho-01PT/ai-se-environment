@@ -1,0 +1,116 @@
+classDiagram
+  class CalendarPage {
+    +str view_mode
+    +date anchor_date
+    +load_month(year: int, month: int) None
+    +load_week(anchor: date) None
+    +navigate(direction: str) None
+    +go_to_today() None
+    +select_event(event_id: int, occurrence_date: date) None
+    +render_occurrences(occurrences: list~Occurrence~) None
+  }
+  class EventFormDialog {
+    +bool is_open
+    +int editing_id
+    +str scope_choice
+    +open_create(default_date: date) None
+    +open_edit(event_id: int) None
+    +submit(data: dict) None
+    +show_errors(messages: list~str~) None
+    +confirm_delete() bool
+    +ask_scope() str
+  }
+  class SearchPanel {
+    +str query
+    +search(query: str) None
+    +render_results(events: list~Event~) None
+  }
+  class ReminderBanner {
+    +str message
+    +check_due(occurrences: list~Occurrence~) None
+    +show(title: str) None
+  }
+  class ApiServer {
+    +str host
+    +int port
+    +start() None
+    +get_events(range_start: date, range_end: date) list~Occurrence~
+    +post_event(data: dict) dict
+    +put_event(event_id: int, data: dict) dict
+    +delete_event(event_id: int, scope: str, occurrence_date: date) None
+    +get_search(query: str) list~Event~
+  }
+  class EventService {
+    +create_event(data: dict) Event
+    +update_event(event_id: int, data: dict, scope: str) Event
+    +delete_event(event_id: int, scope: str, occurrence_date: date) None
+    +get_event(event_id: int) Event
+    +list_occurrences(range_start: date, range_end: date) list~Occurrence~
+    +search_events(query: str) list~Event~
+    +validate(data: dict) None
+  }
+  class RecurrenceService {
+    +expand(event: Event, range_start: date, range_end: date) list~Occurrence~
+    +apply_exceptions(occurrences: list~Occurrence~, exceptions: list~EventException~) list~Occurrence~
+  }
+  class Event {
+    +int id
+    +str title
+    +datetime start
+    +datetime end
+    +bool all_day
+    +str description
+    +datetime created_at
+    +validate() None
+    +is_recurring() bool
+    +to_dict() dict
+  }
+  class RecurrenceRule {
+    +str frequency
+    +int weekday
+    +date until_date
+    +int count
+    +to_dict() dict
+  }
+  class Occurrence {
+    +int event_id
+    +str title
+    +date date
+    +datetime start
+    +datetime end
+    +bool all_day
+    +bool is_recurring
+    +to_dict() dict
+  }
+  class EventException {
+    +int id
+    +int event_id
+    +date occurrence_date
+    +bool cancelled
+    +dict override_data
+  }
+  class EventRepository {
+    +str db_path
+    +init_schema() None
+    +save(event: Event) Event
+    +update(event: Event) Event
+    +delete(event_id: int) None
+    +find_by_id(event_id: int) Event
+    +find_in_range(range_start: date, range_end: date) list~Event~
+    +search_by_title(query: str) list~Event~
+    +save_exception(exception: EventException) None
+    +find_exceptions(event_id: int) list~EventException~
+  }
+  CalendarPage --> EventFormDialog : opens
+  CalendarPage --> SearchPanel : embeds
+  CalendarPage --> ReminderBanner : shows
+  CalendarPage --> ApiServer : calls HTTP JSON
+  ApiServer --> EventService : delegates
+  EventService --> RecurrenceService : expands series
+  EventService --> EventRepository : persists
+  EventService ..> Event : creates and validates
+  RecurrenceService ..> Occurrence : produces
+  RecurrenceService --> EventException : applies
+  Event "1" *-- "0..1" RecurrenceRule : has
+  Event "1" *-- "0..*" EventException : has
+  Occurrence --> Event : derived from

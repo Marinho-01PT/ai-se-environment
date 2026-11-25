@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "project": "Calendar-App",
+  "revision": 2,
+  "updated_at": "2026-11-25T20:08:03+00:00",
+  "source": "agent",
+  "requirements_revision": 3,
+  "summary": "The design stays a small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer that is reachable only on the host loopback 127.0.0.1:8000, and which delegates to EventService for validation, CRUD, occurrence listing and title search. RecurrenceService expands weekly series into Occurrence objects and applies EventException records for single-occurrence edits and deletions, while EventRepository is the only class that touches the local SQLite file through sqlite3. Revision 3 adds a start-up use case: the same single-process backend runs either directly with python app.py bound to 127.0.0.1 or inside one Docker container that listens on 0.0.0.0:8000 with the port published only on the host loopback and calendar.db kept in a mounted host volume. No data ever leaves the machine, and no new classes were needed because the delivery change is a packaging decision.",
+  "use_cases": [
+    {
+      "id": "UC-01",
+      "name": "Create one-off event",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-015",
+        "NFR-003",
+        "NFR-004",
+        "NFR-006"
+      ]
+    },
+    {
+      "id": "UC-02",
+      "name": "Edit event",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-004",
+        "REQ-002",
+        "REQ-003",
+        "REQ-015",
+        "NFR-003"
+      ]
+    },
+    {
+      "id": "UC-03",
+      "name": "Delete event",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-005",
+        "REQ-015",
+        "NFR-003"
+      ]
+    },
+    {
+      "id": "UC-04",
+      "name": "View month calendar",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-006",
+        "REQ-011",
+        "NFR-001",
+        "NFR-005"
+      ]
+    },
+    {
+      "id": "UC-05",
+      "name": "View week calendar",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-007",
+        "REQ-011",
+        "NFR-005"
+      ]
+    },
+    {
+      "id": "UC-06",
+      "name": "Navigate periods",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-008"
+      ]
+    },
+    {
+      "id": "UC-07",
+      "name": "Create all-day event",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-009"
+      ]
+    },
+    {
+      "id": "UC-08",
+      "name": "Create weekly recurring event",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-010",
+        "REQ-011"
+      ]
+    },
+    {
+      "id": "UC-09",
+      "name": "Edit or delete single occurrence or whole series",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-012"
+      ]
+    },
+    {
+      "id": "UC-10",
+      "name": "Search events by title",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-013",
+        "NFR-002"
+      ]
+    },
+    {
+      "id": "UC-11",
+      "name": "Show event details",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-014"
+      ]
+    },
+    {
+      "id": "UC-12",
+      "name": "Show in-app reminder",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-016"
+      ]
+    },
+    {
+      "id": "UC-13",
+      "name": "Start the app",
+      "actors": [
+        "Calendar Owner"
+      ],
+      "req_ids": [
+        "REQ-017",
+        "REQ-015",
+        "NFR-003",
+        "NFR-004",
+        "NFR-006"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "name": "CalendarPage",
+      "responsibility": "Browser frontend controller that renders the month and week grids, handles period navigation and event selection, and calls the REST API.",
+      "req_ids": [
+        "REQ-006",
+        "REQ-007",
+        "REQ-008",
+        "REQ-011",
+        "REQ-014",
+        "REQ-016",
+        "NFR-001",
+        "NFR-005"
+      ]
+    },
+    {
+      "name": "EventFormDialog",
+      "responsibility": "Create and edit form that collects event data, shows validation messages and the delete confirmation and occurrence-scope prompts.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-009",
+        "REQ-010",
+        "REQ-012"
+      ]
+    },
+    {
+      "name": "SearchPanel",
+      "responsibility": "Search input and result list that queries events by title substring and shows each match with its date and time.",
+      "req_ids": [
+        "REQ-013",
+        "NFR-002"
+      ]
+    },
+    {
+      "name": "ReminderBanner",
+      "responsibility": "In-app banner that shows the text Reminder with the event title when an event start time is reached while the app is open.",
+      "req_ids": [
+        "REQ-016"
+      ]
+    },
+    {
+      "name": "ApiServer",
+      "responsibility": "Flask REST API bound to 127.0.0.1:8000 when run directly or to 0.0.0.0:8000 inside the Docker container that serves the static frontend and exposes JSON endpoints under /api for events, occurrences, search and deletion.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-015",
+        "REQ-017",
+        "NFR-004",
+        "NFR-006"
+      ]
+    },
+    {
+      "name": "EventService",
+      "responsibility": "Application service that validates event input, creates, updates and deletes events with the chosen scope, lists occurrences and runs title search.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-012",
+        "REQ-013",
+        "REQ-014"
+      ]
+    },
+    {
+      "name": "RecurrenceService",
+      "responsibility": "Computes the occurrences of a weekly recurring series inside a date range and applies exception records for single-occurrence edits and deletions.",
+      "req_ids": [
+        "REQ-010",
+        "REQ-011",
+        "REQ-012"
+      ]
+    },
+    {
+      "name": "Event",
+      "responsibility": "Domain entity holding one event's id, title, start, end, all-day flag, description and optional weekly recurrence rule, and validating its title and time range.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-009",
+        "REQ-010",
+        "REQ-014"
+      ]
+    },
+    {
+      "name": "RecurrenceRule",
+      "responsibility": "Value object describing the single weekly rule of a series, anchored on the start weekday and limited by an end date or an occurrence count.",
+      "req_ids": [
+        "REQ-010",
+        "REQ-014"
+      ]
+    },
+    {
+      "name": "Occurrence",
+      "responsibility": "Read model of one event instance on a concrete date with its start and end time, all-day flag and series flag, as rendered by the views and search.",
+      "req_ids": [
+        "REQ-006",
+        "REQ-007",
+        "REQ-011",
+        "REQ-014"
+      ]
+    },
+    {
+      "name": "EventException",
+      "responsibility": "Record that references a series and an original occurrence date and marks that occurrence as cancelled or carries its overridden field values.",
+      "req_ids": [
+        "REQ-012"
+      ]
+    },
+    {
+      "name": "EventRepository",
+      "responsibility": "Persistence gateway that creates the SQLite schema and stores, updates, deletes and queries events, exceptions and title matches through the standard sqlite3 module in the database file located by the configurable path, on the host volume when run in Docker.",
+      "req_ids": [
+        "REQ-015",
+        "REQ-017",
+        "REQ-013",
+        "NFR-002",
+        "NFR-003",
+        "NFR-006"
+      ]
+    }
+  ],
+  "edited": [
+    "use_case",
+    "sequence",
+    "deployment"
+  ]
+}

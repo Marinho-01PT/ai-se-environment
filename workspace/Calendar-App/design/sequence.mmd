@@ -1,0 +1,57 @@
+sequenceDiagram
+  actor Owner as Calendar Owner
+  participant UI as CalendarPage
+  participant Form as EventFormDialog
+  participant API as ApiServer
+  participant S as EventService
+  participant RS as RecurrenceService
+  participant R as EventRepository
+  participant E as Event
+  Note over Owner,R: UC-01 Create one-off event (REQ-001, REQ-002, REQ-003, REQ-015)
+  Owner->>UI: click New event
+  UI->>Form: open_create(default_date)
+  Owner->>Form: submit title start end description
+  Form->>API: post_event(data)
+  API->>S: create_event(data)
+  S->>E: validate()
+  alt title empty or longer than 120
+    E-->>S: raise ValidationError
+    S-->>API: error 400 with message
+    API-->>Form: error JSON
+    Form-->>Owner: show Title is required
+  else end not after start
+    E-->>S: raise ValidationError
+    S-->>API: error 400 with message
+    API-->>Form: error JSON
+    Form-->>Owner: show End must be after start
+  else valid
+    S->>R: save(event)
+    R-->>S: Event with id
+    S-->>API: Event
+    API-->>Form: 201 Created
+    Form->>UI: refresh_current_view()
+    UI->>API: get_events(range_start, range_end)
+    API->>S: list_occurrences(range_start, range_end)
+    S->>R: find_in_range(range_start, range_end)
+    R-->>S: list of Event
+    S-->>API: list of Occurrence
+    API-->>UI: JSON occurrences
+    UI-->>Owner: render month grid with new event
+  end
+  Note over Owner,R: UC-04 View month calendar (REQ-006, REQ-011, NFR-001)
+  Owner->>UI: open month view for selected month
+  UI->>API: get_events(month_start, month_end)
+  API->>S: list_occurrences(month_start, month_end)
+  S->>R: find_in_range(month_start, month_end)
+  R-->>S: list of Event
+  loop each weekly recurring event
+    S->>RS: expand(event, month_start, month_end)
+    RS-->>S: list of Occurrence
+    S->>R: find_exceptions(event_id)
+    R-->>S: list of EventException
+    S->>RS: apply_exceptions(occurrences, exceptions)
+    RS-->>S: list of Occurrence
+  end
+  S-->>API: list of Occurrence
+  API-->>UI: JSON occurrences
+  UI-->>Owner: draw 7 column month grid with event titles

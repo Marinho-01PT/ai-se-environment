@@ -1,0 +1,2309 @@
+{
+  "project": "Calendar-App",
+  "plan": {
+    "files": [
+      {
+        "path": "tests/conftest.py",
+        "kind": "fixtures",
+        "purpose": "Shared pytest fixtures: a temporary SQLite database path, create_app factory wired to that path, Flask test_client, repository/service factories, a fresh app restart helper, and factories for valid one-off, all-day, weekly-until and weekly-count event payloads plus range/query helpers. Contains no tests.",
+        "req_ids": [],
+        "use_cases": [],
+        "targets": [
+          "calendar_app/app.py",
+          "calendar_app/api/api_server.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "tests/test_create_event.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance: POST /api/events creates a one-off event with title/start/end and optional empty description, returns success and the event is retrievable/listed; empty or 121-character titles return 400 with exactly 'Title is required'/'Title must be at most 120 characters' and store nothing; end <= start returns 400 'End must be after start'; all-day payloads normalize to dates and expose no time labels; overlong description is rejected.",
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-009"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-07"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/domain/event.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "tests/test_edit_delete_event.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance: PUT /api/events/<id> changes title/start/end/all-day/recurrence/description and subsequent listing shows the new title without the old; invalid update returns the same validation errors and leaves the record unchanged; DELETE /api/events/<id> removes the event after the API delete call (confirmation is client-side) and a later GET returns 404/list omits it; cancelled delete means no DELETE request and the event remains; deletion is permanent after app restart.",
+        "req_ids": [
+          "REQ-004",
+          "REQ-005",
+          "REQ-002",
+          "REQ-003",
+          "REQ-015"
+        ],
+        "use_cases": [
+          "UC-02",
+          "UC-03"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/domain/event.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "tests/test_calendar_views.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance for view data: GET /api/events with a month range returns every occurrence/day in the 7-column month window, including each covered day of a multi-day event; an empty month returns [] without error; a week range Monday-Sunday returns timed occurrences with start/end and day column data; changing start/end parameters navigates previous/next/current period; weekly occurrences appear on each occurrence date; a current-time window returns due occurrence title/start data for reminder polling.",
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-008",
+          "REQ-011",
+          "REQ-016"
+        ],
+        "use_cases": [
+          "UC-04",
+          "UC-05",
+          "UC-06",
+          "UC-12"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/services/recurrence_service.py",
+          "calendar_app/domain/occurrence.py"
+        ]
+      },
+      {
+        "path": "tests/test_recurring_events.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance: a weekly series anchored on the start weekday expands to exactly 5 occurrences until 2025-04-07 and exactly 3 with count=3; month/week occurrence listing shows all and only those dates; PUT/DELETE with scope='occurrence' and occurrence_date changes/cancels only that occurrence; scope='series' edits/deletes all occurrences; invalid scope/date returns 400.",
+        "req_ids": [
+          "REQ-010",
+          "REQ-011",
+          "REQ-012"
+        ],
+        "use_cases": [
+          "UC-08",
+          "UC-09"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/services/recurrence_service.py",
+          "calendar_app/domain/recurrence_rule.py",
+          "calendar_app/domain/event_exception.py"
+        ]
+      },
+      {
+        "path": "tests/test_search_and_details.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance: GET /api/search?q= performs case-insensitive title substring search and returns exactly matching events with date/time ordered by start ascending; no match returns an empty list (frontend renders 'No events found'); descriptions are not searched; GET /api/events/<id> returns detail fields title, date, start/end or all-day flag, recurrence rule and description; missing id returns 404 JSON.",
+        "req_ids": [
+          "REQ-013",
+          "REQ-014"
+        ],
+        "use_cases": [
+          "UC-10",
+          "UC-11"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/persistence/event_repository.py",
+          "calendar_app/domain/event.py"
+        ]
+      },
+      {
+        "path": "tests/test_app_startup_persistence.py",
+        "kind": "acceptance",
+        "purpose": "Startup and persistence contract: create_app uses the supplied/temporary SQLite DB, serves /api/health and /api/events with HTTP 200 JSON list and the static index; config defaults host to 127.0.0.1 and port 8000 and reads CALENDAR_DB_PATH/CALENDAR_HOST/CALENDAR_PORT env overrides for Docker (0.0.0.0 inside container, mounted DB path); after app/repository restart on the same file all events remain unchanged; a 1,000-event round-trip loses or alters no records; default binding is loopback-only.",
+        "req_ids": [
+          "REQ-017",
+          "REQ-015",
+          "NFR-003",
+          "NFR-006"
+        ],
+        "use_cases": [
+          "UC-13"
+        ],
+        "targets": [
+          "calendar_app/config.py",
+          "calendar_app/app.py",
+          "calendar_app/__main__.py",
+          "calendar_app/api/api_server.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "tests/test_event_unit.py",
+        "kind": "unit",
+        "purpose": "Unit tests for Event and RecurrenceRule: title required and max 120 exact messages, description max 1000, end strictly after start, all-day normalization, recurrence anchored on start weekday, mutual exclusivity/validation of until_date vs count, update preserves/validates fields, and occurrence/detail serialization.",
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-009",
+          "REQ-010"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-07",
+          "UC-08"
+        ],
+        "targets": [
+          "calendar_app/domain/event.py",
+          "calendar_app/domain/recurrence_rule.py",
+          "calendar_app/domain/errors.py",
+          "calendar_app/domain/occurrence.py"
+        ]
+      },
+      {
+        "path": "tests/test_recurrence_service_unit.py",
+        "kind": "unit",
+        "purpose": "Unit tests for expansion: weekly until-date and count produce exact occurrence dates; range clipping includes only intersecting occurrences; plain events become a single occurrence; multi-day timed/all-day occurrences cover each day; exception overrides change only the target occurrence; cancellation removes only the target; editing/deleting the series removes all.",
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-010",
+          "REQ-011",
+          "REQ-012"
+        ],
+        "use_cases": [
+          "UC-04",
+          "UC-05",
+          "UC-08",
+          "UC-09"
+        ],
+        "targets": [
+          "calendar_app/services/recurrence_service.py",
+          "calendar_app/domain/recurrence_rule.py",
+          "calendar_app/domain/event_exception.py",
+          "calendar_app/domain/occurrence.py"
+        ]
+      },
+      {
+        "path": "tests/test_event_service_unit.py",
+        "kind": "unit",
+        "purpose": "Unit tests for EventService with a real/fake repository: create/update/delete validation and NotFoundError, scope-aware occurrence vs series mutations, get_event detail, list_occurrences range and one batched exception lookup, case-insensitive title-only search with start-ascending order, and rejected operations leave the repository unchanged.",
+        "req_ids": [
+          "REQ-002",
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-010",
+          "REQ-012",
+          "REQ-013",
+          "REQ-015"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-02",
+          "UC-03",
+          "UC-08",
+          "UC-09",
+          "UC-10"
+        ],
+        "targets": [
+          "calendar_app/services/event_service.py",
+          "calendar_app/domain/errors.py",
+          "calendar_app/domain/event.py",
+          "calendar_app/services/recurrence_service.py"
+        ]
+      },
+      {
+        "path": "tests/test_event_repository_unit.py",
+        "kind": "unit",
+        "purpose": "Unit tests for the SQLite gateway: schema creation, insert/update/delete/get, range query for overlapping plain events plus intersecting recurring series, batched exception lookup by series and original dates, case-insensitive title search ordering, and unchanged data after closing/reopening the same database file.",
+        "req_ids": [
+          "REQ-006",
+          "REQ-013",
+          "REQ-015",
+          "NFR-003"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-03",
+          "UC-04",
+          "UC-10",
+          "UC-13"
+        ],
+        "targets": [
+          "calendar_app/persistence/event_repository.py",
+          "calendar_app/domain/event.py",
+          "calendar_app/domain/event_exception.py",
+          "calendar_app/domain/recurrence_rule.py"
+        ]
+      },
+      {
+        "path": "tests/test_api_server_unit.py",
+        "kind": "unit",
+        "purpose": "Unit tests for ApiServer mapping and parsing: ValidationError to 400 JSON with exact user message, NotFoundError to 404 JSON, invalid date/range/scope/occurrence_date parameters to 400, health/index/static routing, JSON content types, and service-method wrappers for events, occurrences, search and scoped update/delete.",
+        "req_ids": [
+          "REQ-002",
+          "REQ-003",
+          "REQ-005",
+          "REQ-013",
+          "REQ-014",
+          "REQ-017"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-03",
+          "UC-10",
+          "UC-11",
+          "UC-13"
+        ],
+        "targets": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/domain/errors.py",
+          "calendar_app/services/event_service.py"
+        ]
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "tests/conftest.py",
+      "status": "generated",
+      "sha256": "80d1551f521b8146600e5006325531bb5bac654a3bef2f45e30526a6e909e774",
+      "updated_at": "2026-11-26T11:57:40+00:00"
+    },
+    {
+      "path": "tests/test_create_event.py",
+      "status": "generated",
+      "sha256": "c5c59cfb5dd607d6f17adb2a38e014aa194fc9ddcca24c06478904cfaa208e79",
+      "updated_at": "2026-11-26T12:03:26+00:00"
+    },
+    {
+      "path": "tests/test_edit_delete_event.py",
+      "status": "fixed",
+      "sha256": "f82a7ca792b50fd4e08f4ec939372be588e1c292ff5596f10db66e2dd8cf5458",
+      "updated_at": "2026-11-26T12:58:51+00:00"
+    },
+    {
+      "path": "tests/test_calendar_views.py",
+      "status": "generated",
+      "sha256": "2ec20351b13f3442435f43de9db6a29d6270f8f9d67b75be1296ed7a8f3f7438",
+      "updated_at": "2026-11-26T12:02:34+00:00"
+    },
+    {
+      "path": "tests/test_recurring_events.py",
+      "status": "generated",
+      "sha256": "c545d34edbe5e87f960bc629213ff3627d4a2eb30b9947b40f2ae840f8f56934",
+      "updated_at": "2026-11-26T12:09:28+00:00"
+    },
+    {
+      "path": "tests/test_search_and_details.py",
+      "status": "generated",
+      "sha256": "b49e486015c150e0da0137037ba38a96c6f0130f5db4ffe06a9fd29048843fee",
+      "updated_at": "2026-11-26T12:10:23+00:00"
+    },
+    {
+      "path": "tests/test_app_startup_persistence.py",
+      "status": "generated",
+      "sha256": "63ac3479d108533d6cd884a458a90107bc3f6412033b526a55b8cbf251391b28",
+      "updated_at": "2026-11-26T12:01:31+00:00"
+    },
+    {
+      "path": "tests/test_event_unit.py",
+      "status": "generated",
+      "sha256": "767270f86dc3e7d40ac195473dc5bc9ef26b902a2deecbf5c2acbaa7aa03172e",
+      "updated_at": "2026-11-26T12:07:27+00:00"
+    },
+    {
+      "path": "tests/test_recurrence_service_unit.py",
+      "status": "generated",
+      "sha256": "f5ad7e63e1ed8d517f6fca980be6e7dfc88926784166352130bd2a35bb688f14",
+      "updated_at": "2026-11-26T12:08:42+00:00"
+    },
+    {
+      "path": "tests/test_event_service_unit.py",
+      "status": "generated",
+      "sha256": "583fbef0b1fc52d8220e37ef806ab79171e71fc5e7e5569c231584d86f057e34",
+      "updated_at": "2026-11-26T12:06:48+00:00"
+    },
+    {
+      "path": "tests/test_event_repository_unit.py",
+      "status": "generated",
+      "sha256": "b3a6c29468ab2414b56cf3516c6127fa01dbb1a366239810964e188d539df3a6",
+      "updated_at": "2026-11-26T12:05:04+00:00"
+    },
+    {
+      "path": "tests/test_api_server_unit.py",
+      "status": "generated",
+      "sha256": "a66951611192c02dcbd45c2ad91c4ddff9d286b9ae0f11d10e91fbd956ffb0da",
+      "updated_at": "2026-11-26T12:00:20+00:00"
+    }
+  ],
+  "last_run": {
+    "at": "2026-11-26T13:58:48+00:00",
+    "passed": 222,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration": 2.16,
+    "exit_code": 0,
+    "timed_out": false,
+    "fingerprint": "e3d2a674aa91b2dd1a61c8eba95941f86d7c2f09cdd4e037460ef089a426f600",
+    "output": "........................................................................ [ 32%]\n........................................................................ [ 64%]\n........................................................................ [ 97%]\n......                                                                   [100%]\n222 passed in 1.78s\n",
+    "cases": [
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_empty_title_returns_400_and_required_message",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_with_empty_title_returns_400_and_required_message",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_121_character_title_returns_400",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_with_121_character_title_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_accepts_title_of_exactly_120_characters",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_accepts_title_of_exactly_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_missing_title_returns_400",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_with_missing_title_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_rejected_event_is_not_stored",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_rejected_event_is_not_stored",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_event_with_empty_title_returns_400_and_keeps_original",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_event_with_empty_title_returns_400_and_keeps_original",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_end_before_start_returns_400",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_with_end_before_start_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_equal_start_and_end_returns_400",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_with_equal_start_and_end_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_invalid_time_range_event_is_not_stored",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_invalid_time_range_event_is_not_stored",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_returns_201_with_json_body",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_returns_201_with_json_body",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_events_returns_200_and_json_list",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_events_returns_200_and_json_list",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_health_endpoint_returns_json_status",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_health_endpoint_returns_json_status",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_index_route_serves_the_html_page",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_index_route_serves_the_html_page",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_event_returns_detail_fields",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_event_returns_detail_fields",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_all_day_event_reports_all_day_flag",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_all_day_event_reports_all_day_flag",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_unknown_event_returns_404_json",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_unknown_event_returns_404_json",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_unknown_event_returns_404",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_unknown_event_returns_404",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_delete_unknown_event_returns_404",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_delete_unknown_event_returns_404",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_parse_date_accepts_iso_date",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_parse_date_accepts_iso_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_parse_date_rejects_invalid_iso_value",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_parse_date_rejects_invalid_iso_value",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_events_rejects_invalid_start_date",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_events_rejects_invalid_start_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_events_rejects_invalid_end_date",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_events_rejects_invalid_end_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_delete_single_occurrence_with_invalid_date_returns_400",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_delete_single_occurrence_with_invalid_date_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_event_rejects_unknown_scope",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_event_rejects_unknown_scope",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_delete_event_removes_it_from_the_calendar",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_delete_event_removes_it_from_the_calendar",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_event_returns_updated_event",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_event_returns_updated_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_search_route_matches_title_case_insensitively",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_search_route_matches_title_case_insensitively",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_search_route_returns_empty_list_without_matches",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_search_route_returns_empty_list_without_matches",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_search_route_orders_results_by_start",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_search_route_orders_results_by_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_events_wrapper_delegates_range_to_service",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_events_wrapper_delegates_range_to_service",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_event_wrapper_serialises_service_event",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_event_wrapper_serialises_service_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_wrapper_serialises_service_event",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_post_event_wrapper_serialises_service_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_event_wrapper_defaults_to_series_scope",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_event_wrapper_defaults_to_series_scope",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_put_event_wrapper_forwards_single_scope_and_occurrence_date",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_put_event_wrapper_forwards_single_scope_and_occurrence_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_delete_event_wrapper_forwards_scope_and_occurrence_date",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_delete_event_wrapper_forwards_scope_and_occurrence_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_get_search_wrapper_delegates_query_to_service",
+        "file": "workspace/tests/test_api_server_unit.py",
+        "name": "test_get_search_wrapper_delegates_query_to_service",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_health_endpoint_returns_ok_json",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_health_endpoint_returns_ok_json",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_events_endpoint_returns_json_list",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_events_endpoint_returns_json_list",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_index_page_is_served",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_index_page_is_served",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_config_reads_environment_overrides_for_docker",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_config_reads_environment_overrides_for_docker",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_api_server_accepts_container_binding",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_api_server_accepts_container_binding",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_config_defaults_bind_to_loopback",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_config_defaults_bind_to_loopback",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_api_server_defaults_to_loopback_binding",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_api_server_defaults_to_loopback_binding",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_config_default_database_path_is_local",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_config_default_database_path_is_local",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_create_app_uses_supplied_database_file",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_create_app_uses_supplied_database_file",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_events_persist_across_backend_restart",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_events_persist_across_backend_restart",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_app_startup_persistence.py::Calendar-App::test_thousand_events_survive_restart_without_loss",
+        "file": "workspace/tests/test_app_startup_persistence.py",
+        "name": "test_thousand_events_survive_restart_without_loss",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_month_range_shows_every_covered_day_of_a_multiday_event",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_month_range_shows_every_covered_day_of_a_multiday_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_empty_month_returns_empty_list_without_error",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_empty_month_returns_empty_list_without_error",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_week_range_returns_timed_event_with_start_end_and_day",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_week_range_returns_timed_event_with_start_end_and_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_changing_month_range_navigates_to_previous_and_next_month",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_changing_month_range_navigates_to_previous_and_next_month",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_changing_week_range_navigates_to_previous_and_next_week",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_changing_week_range_navigates_to_previous_and_next_week",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_month_range_shows_each_weekly_occurrence_only_on_its_date",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_month_range_shows_each_weekly_occurrence_only_on_its_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_week_range_shows_weekly_occurrence_in_each_week",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_week_range_shows_weekly_occurrence_in_each_week",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_day_range_returns_title_and_start_for_reminder_polling",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_day_range_returns_title_and_start_for_reminder_polling",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_creates_one_off_event_and_returns_it",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_creates_one_off_event_and_returns_it",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_created_event_is_retrievable_by_id",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_created_event_is_retrievable_by_id",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_created_event_appears_in_month_view_range",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_created_event_appears_in_month_view_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_created_event_appears_in_week_view_range",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_created_event_appears_in_week_view_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_created_event_is_not_listed_outside_its_range",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_created_event_is_not_listed_outside_its_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_description_defaults_to_empty_when_omitted",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_description_defaults_to_empty_when_omitted",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_explicit_empty_description_is_accepted",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_explicit_empty_description_is_accepted",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_description_of_1000_characters_is_accepted",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_description_of_1000_characters_is_accepted",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_empty_title",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_empty_title",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_title_of_121_characters",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_title_of_121_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_accepts_title_of_120_characters",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_accepts_title_of_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_all_day_event_with_empty_title",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_all_day_event_with_empty_title",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_end_before_start",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_end_before_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_end_equal_to_start",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_end_equal_to_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_accepts_event_spanning_several_days",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_accepts_event_spanning_several_days",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_creates_all_day_event_without_start_or_end_time",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_creates_all_day_event_without_start_or_end_time",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_all_day_occurrence_is_listed_without_time_label",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_all_day_occurrence_is_listed_without_time_label",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_all_day_event_detail_view_keeps_all_day_flag",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_all_day_event_detail_view_keeps_all_day_flag",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_rejects_description_longer_than_1000_characters",
+        "file": "workspace/tests/test_create_event.py",
+        "name": "test_rejects_description_longer_than_1000_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_changes_title_and_month_listing",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_changes_title_and_month_listing",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_changes_start_and_end",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_changes_start_and_end",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_changes_all_day_flag",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_changes_all_day_flag",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_changes_description",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_changes_description",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_adds_weekly_recurrence",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_adds_weekly_recurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_removes_weekly_recurrence",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_removes_weekly_recurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_rejects_empty_title",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_rejects_empty_title",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_rejects_title_longer_than_120_characters",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_rejects_title_longer_than_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_accepts_title_of_exactly_120_characters",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_accepts_title_of_exactly_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_rejects_end_before_start",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_rejects_end_before_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_put_event_rejects_end_equal_to_start",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_put_event_rejects_end_equal_to_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_delete_event_removes_it_from_the_api",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_delete_event_removes_it_from_the_api",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_delete_unknown_event_returns_404",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_delete_unknown_event_returns_404",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_delete_event_twice_returns_404_the_second_time",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_delete_event_twice_returns_404_the_second_time",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_delete_weekly_series_removes_all_occurrences",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_delete_weekly_series_removes_all_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_cancelled_delete_request_leaves_the_event_in_place",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_cancelled_delete_request_leaves_the_event_in_place",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_edited_title_survives_app_restart",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_edited_title_survives_app_restart",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_edit_delete_event.py::Calendar-App::test_deleted_event_stays_deleted_after_app_restart",
+        "file": "workspace/tests/test_edit_delete_event.py",
+        "name": "test_deleted_event_stays_deleted_after_app_restart",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_init_schema_is_idempotent_and_enables_storage",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_init_schema_is_idempotent_and_enables_storage",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_save_assigns_distinct_ids",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_save_assigns_distinct_ids",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_by_id_returns_the_stored_event",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_by_id_returns_the_stored_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_by_id_returns_none_for_unknown_id",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_by_id_returns_none_for_unknown_id",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_update_overwrites_stored_values",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_update_overwrites_stored_values",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_delete_removes_the_event",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_delete_removes_the_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_returns_event_spanning_several_days",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_returns_event_spanning_several_days",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_finds_spanning_event_on_a_single_middle_day",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_finds_spanning_event_on_a_single_middle_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_excludes_events_outside_the_range",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_excludes_events_outside_the_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_returns_empty_list_for_month_without_events",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_returns_empty_list_for_month_without_events",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_includes_all_day_events_on_range_borders",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_includes_all_day_events_on_range_borders",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_returns_plain_events_and_series_together",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_returns_plain_events_and_series_together",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_includes_series_whose_occurrences_intersect_range",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_includes_series_whose_occurrences_intersect_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_excludes_series_that_ended_before_range",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_excludes_series_that_ended_before_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_in_range_excludes_series_starting_after_range",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_in_range_excludes_series_starting_after_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_is_a_case_insensitive_substring_match[team]",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_is_a_case_insensitive_substring_match[team]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_is_a_case_insensitive_substring_match[TEAM]",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_is_a_case_insensitive_substring_match[TEAM]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_is_a_case_insensitive_substring_match[Team]",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_is_a_case_insensitive_substring_match[Team]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_is_a_case_insensitive_substring_match[eam S]",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_is_a_case_insensitive_substring_match[eam S]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_orders_results_by_start_ascending",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_orders_results_by_start_ascending",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_returns_empty_list_when_nothing_matches",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_returns_empty_list_when_nothing_matches",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_search_by_title_does_not_search_descriptions",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_search_by_title_does_not_search_descriptions",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_exceptions_for_groups_records_by_series_and_occurrence_date",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_exceptions_for_groups_records_by_series_and_occurrence_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_exceptions_for_reports_no_records_for_series_without_exceptions",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_exceptions_for_reports_no_records_for_series_without_exceptions",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_find_exceptions_for_batches_several_series_in_one_call",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_find_exceptions_for_batches_several_series_in_one_call",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_ten_events_are_unchanged_after_reopening_the_database_file",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_ten_events_are_unchanged_after_reopening_the_database_file",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_thousand_events_survive_a_reopen_without_loss_or_change",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_thousand_events_survive_a_reopen_without_loss_or_change",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_repository_unit.py::Calendar-App::test_update_and_delete_are_visible_after_reopening_the_database_file",
+        "file": "workspace/tests/test_event_repository_unit.py",
+        "name": "test_update_and_delete_are_visible_after_reopening_the_database_file",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_create_rejects_empty_title_and_stores_no_event",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_create_rejects_empty_title_and_stores_no_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_create_rejects_title_longer_than_120_characters",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_create_rejects_title_longer_than_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_create_rejects_end_not_after_start[2025-03-10T11:00:00-2025-03-10T10:00:00]",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_create_rejects_end_not_after_start[2025-03-10T11:00:00-2025-03-10T10:00:00]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_create_rejects_end_not_after_start[2025-03-10T10:00:00-2025-03-10T10:00:00]",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_create_rejects_end_not_after_start[2025-03-10T10:00:00-2025-03-10T10:00:00]",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_create_event_is_retrievable_with_its_fields",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_create_event_is_retrievable_with_its_fields",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_update_event_changes_title_and_persists",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_update_event_changes_title_and_persists",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_update_rejects_invalid_title_and_keeps_original",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_update_rejects_invalid_title_and_keeps_original",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_update_rejects_end_not_after_start_and_keeps_original",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_update_rejects_end_not_after_start_and_keeps_original",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_update_unknown_event_raises_not_found",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_update_unknown_event_raises_not_found",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_delete_event_removes_it_and_is_not_found_afterwards",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_delete_event_removes_it_and_is_not_found_afterwards",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_delete_unknown_event_raises_not_found",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_delete_unknown_event_raises_not_found",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_get_unknown_event_raises_not_found",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_get_unknown_event_raises_not_found",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_weekly_count_series_expands_to_requested_number",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_weekly_count_series_expands_to_requested_number",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_weekly_until_series_expands_through_until_date",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_weekly_until_series_expands_through_until_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_single_occurrence_update_changes_only_selected_date",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_single_occurrence_update_changes_only_selected_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_single_occurrence_delete_removes_only_selected_date",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_single_occurrence_delete_removes_only_selected_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_series_update_changes_all_occurrences",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_series_update_changes_all_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_series_delete_removes_all_occurrences",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_series_delete_removes_all_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_list_occurrences_batches_exception_lookups_for_series",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_list_occurrences_batches_exception_lookups_for_series",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_list_occurrences_returns_only_events_in_range",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_list_occurrences_returns_only_events_in_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_search_matches_title_case_insensitively",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_search_matches_title_case_insensitively",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_search_returns_empty_list_for_no_match",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_search_returns_empty_list_for_no_match",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_search_orders_results_by_start_ascending",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_search_orders_results_by_start_ascending",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_search_does_not_match_description",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_search_does_not_match_description",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_service_unit.py::Calendar-App::test_ten_events_are_available_through_a_new_service_instance",
+        "file": "workspace/tests/test_event_service_unit.py",
+        "name": "test_ten_events_are_available_through_a_new_service_instance",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_creates_valid_one_off_event",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_creates_valid_one_off_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_serialises_the_detail_fields",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_serialises_the_detail_fields",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_empty_description_is_stored_as_empty_string",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_empty_description_is_stored_as_empty_string",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_missing_description_defaults_to_empty_string",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_missing_description_defaults_to_empty_string",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_accepts_description_of_exactly_1000_characters",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_accepts_description_of_exactly_1000_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_description_longer_than_1000_characters",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_description_longer_than_1000_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_accepts_title_of_exactly_120_characters",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_accepts_title_of_exactly_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_empty_title_with_required_message",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_empty_title_with_required_message",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_missing_title_with_required_message",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_missing_title_with_required_message",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_title_of_121_characters",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_title_of_121_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_end_before_start",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_end_before_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_end_equal_to_start",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_end_equal_to_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_accepts_end_one_minute_after_start",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_accepts_end_one_minute_after_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_rejects_missing_start_with_start_required_message",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_rejects_missing_start_with_start_required_message",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_all_day_event_with_date_only_is_valid",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_all_day_event_with_date_only_is_valid",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_all_day_event_starts_at_midnight_without_time_label",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_all_day_event_starts_at_midnight_without_time_label",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_all_day_event_has_a_non_empty_range",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_all_day_event_has_a_non_empty_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_timed_event_is_not_flagged_as_all_day_by_default",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_timed_event_is_not_flagged_as_all_day_by_default",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_recurring_event_anchors_rule_on_start_weekday",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_recurring_event_anchors_rule_on_start_weekday",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_recurring_event_with_until_date_is_valid",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_recurring_event_with_until_date_is_valid",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_recurring_event_without_limit_is_rejected",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_recurring_event_without_limit_is_rejected",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_recurring_event_with_until_date_before_start_is_rejected",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_recurring_event_with_until_date_before_start_is_rejected",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_recurrence_rule_from_dict_returns_none_for_no_rule",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_recurrence_rule_from_dict_returns_none_for_no_rule",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_with_count_validates_and_serialises",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_with_count_validates_and_serialises",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_with_until_date_validates",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_with_until_date_validates",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_without_until_date_or_count_is_rejected",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_without_until_date_or_count_is_rejected",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_rejects_until_date_before_start",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_rejects_until_date_before_start",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_accepts_until_date_on_the_start_date",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_accepts_until_date_on_the_start_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_weekly_rule_rejects_until_date_and_count_together",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_weekly_rule_rejects_until_date_and_count_together",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_apply_changes_updates_title_and_keeps_times_and_description",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_apply_changes_updates_title_and_keeps_times_and_description",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_apply_changes_rejects_empty_title",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_apply_changes_rejects_empty_title",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_apply_changes_rejects_title_longer_than_120_characters",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_apply_changes_rejects_title_longer_than_120_characters",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_apply_changes_rejects_invalid_time_range",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_apply_changes_rejects_invalid_time_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_event_unit.py::Calendar-App::test_apply_changes_accepts_a_valid_new_time_range",
+        "file": "workspace/tests/test_event_unit.py",
+        "name": "test_apply_changes_accepts_a_valid_new_time_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_weekly_until_date_expands_to_five_occurrences",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_weekly_until_date_expands_to_five_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_weekly_until_date_does_not_extend_beyond_the_end_date",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_weekly_until_date_does_not_extend_beyond_the_end_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_weekly_count_expands_to_three_occurrences",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_weekly_count_expands_to_three_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_weekly_occurrences_keep_the_start_time_and_weekday",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_weekly_occurrences_keep_the_start_time_and_weekday",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_expand_returns_only_occurrences_inside_the_requested_range",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_expand_returns_only_occurrences_inside_the_requested_range",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_expand_returns_no_occurrences_for_a_range_before_the_series",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_expand_returns_no_occurrences_for_a_range_before_the_series",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_recurring_series_appears_in_each_week_of_the_month",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_recurring_series_appears_in_each_week_of_the_month",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_plain_event_becomes_a_single_occurrence",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_plain_event_becomes_a_single_occurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_plain_event_outside_the_range_yields_no_occurrence",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_plain_event_outside_the_range_yields_no_occurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_week_view_range_contains_the_timed_event",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_week_view_range_contains_the_timed_event",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_week_view_range_of_another_week_has_no_occurrences",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_week_view_range_of_another_week_has_no_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_multi_day_timed_event_covers_each_day",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_multi_day_timed_event_covers_each_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_multi_day_all_day_event_covers_each_day",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_multi_day_all_day_event_covers_each_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_exception_override_changes_only_the_target_occurrence",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_exception_override_changes_only_the_target_occurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_exception_cancellation_removes_only_the_target_occurrence",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_exception_cancellation_removes_only_the_target_occurrence",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_exception_for_another_date_is_ignored",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_exception_for_another_date_is_ignored",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurrence_service_unit.py::Calendar-App::test_cancelling_every_occurrence_removes_the_series",
+        "file": "workspace/tests/test_recurrence_service_unit.py",
+        "name": "test_cancelling_every_occurrence_removes_the_series",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_weekly_series_until_end_date_has_five_occurrences",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_weekly_series_until_end_date_has_five_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_weekly_series_with_count_has_exactly_three_occurrences",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_weekly_series_with_count_has_exactly_three_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_weekly_series_occurrences_keep_the_start_weekday",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_weekly_series_occurrences_keep_the_start_weekday",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_month_view_shows_series_on_its_own_dates_only",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_month_view_shows_series_on_its_own_dates_only",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_week_view_shows_the_occurrence_inside_that_week",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_week_view_shows_the_occurrence_inside_that_week",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_week_view_after_the_series_stays_empty",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_week_view_after_the_series_stays_empty",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_edit_single_occurrence_changes_only_that_date",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_edit_single_occurrence_changes_only_that_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_delete_single_occurrence_removes_only_that_date",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_delete_single_occurrence_removes_only_that_date",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_edit_series_scope_updates_all_occurrences",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_edit_series_scope_updates_all_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_delete_series_scope_removes_all_occurrences",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_delete_series_scope_removes_all_occurrences",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_put_with_unknown_scope_returns_400",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_put_with_unknown_scope_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_delete_with_unknown_scope_returns_400",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_delete_with_unknown_scope_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_put_occurrence_scope_with_invalid_occurrence_date_returns_400",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_put_occurrence_scope_with_invalid_occurrence_date_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_recurring_events.py::Calendar-App::test_put_occurrence_scope_without_occurrence_date_returns_400",
+        "file": "workspace/tests/test_recurring_events.py",
+        "name": "test_put_occurrence_scope_without_occurrence_date_returns_400",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_lists_only_the_matching_event_with_date_and_time",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_lists_only_the_matching_event_with_date_and_time",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_is_case_insensitive",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_is_case_insensitive",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_matches_a_title_substring_not_only_a_prefix",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_matches_a_title_substring_not_only_a_prefix",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_without_matches_returns_empty_list",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_without_matches_returns_empty_list",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_results_are_ordered_by_start_ascending",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_results_are_ordered_by_start_ascending",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_search_does_not_match_the_event_description",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_search_does_not_match_the_event_description",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_event_details_show_title_date_times_and_description",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_event_details_show_title_date_times_and_description",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_timed_event_details_are_not_marked_all_day",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_timed_event_details_are_not_marked_all_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_all_day_event_details_show_the_all_day_flag",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_all_day_event_details_show_the_all_day_flag",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_one_off_event_details_have_no_recurrence_rule",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_one_off_event_details_have_no_recurrence_rule",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_recurring_event_details_include_the_recurrence_rule",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_recurring_event_details_include_the_recurrence_rule",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_search_and_details.py::Calendar-App::test_details_of_an_unknown_event_return_404_json",
+        "file": "workspace/tests/test_search_and_details.py",
+        "name": "test_details_of_an_unknown_event_return_404_json",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      }
+    ],
+    "label": "manual"
+  },
+  "history": [
+    {
+      "at": "2026-11-26T12:43:53+00:00",
+      "label": "manual",
+      "summary": "206 passed, 16 failed"
+    },
+    {
+      "at": "2026-11-26T12:51:31+00:00",
+      "label": "fix round 1",
+      "summary": "219 passed, 3 failed"
+    },
+    {
+      "at": "2026-11-26T12:58:53+00:00",
+      "label": "fix round 2",
+      "summary": "221 passed, 1 failed"
+    },
+    {
+      "at": "2026-11-26T13:00:14+00:00",
+      "label": "fix round 3",
+      "summary": "220 passed, 2 failed"
+    },
+    {
+      "at": "2026-11-26T13:11:37+00:00",
+      "label": "fix round 1",
+      "summary": "219 passed, 3 failed"
+    },
+    {
+      "at": "2026-11-26T13:13:45+00:00",
+      "label": "fix round 2",
+      "summary": "220 passed, 2 failed"
+    },
+    {
+      "at": "2026-11-26T13:20:48+00:00",
+      "label": "fix round 3",
+      "summary": "220 passed, 2 failed"
+    }
+  ],
+  "fix_rounds": [
+    {
+      "round": 1,
+      "at": "2026-11-26T12:51:31+00:00",
+      "analysis": "Four root causes. (1) The all-day representation is inconsistent with the requirements: the API stores an all-day end as the following midnight and the recurrence expander treats the end date as exclusive, while REQ-006/REQ-009 require the end date to be the event's own (inclusive) date and multi-day all-day events to cover every covered day; all-day occurrences also still carry a start time instead of none. (2) The PUT/DELETE handlers never validate the `scope` parameter or the occurrence `date` parameter, and PUT neither honours the request's `all_day` flag nor re-runs the end-after-start validation required by REQ-003. (3) Single-occurrence exceptions are looked up by series only, so an exception for one date is applied to every occurrence (REQ-012). (4) The repository truncates `created_at` to whole seconds on write, so re-read entities differ from the saved ones (REQ-015/NFR-003 round-trip).",
+      "fixes": [
+        {
+          "path": "calendar_app/app.py",
+          "target": "code",
+          "reason": "REQ-003 requires rejecting an end date-time that is not after the start (message \"End must be after start\"); REQ-004 requires the all-day flag of an edit to be saved; REQ-009 requires an all-day event to keep the selected date (no time); REQ-012 requires an explicit, validated scope/occurrence for recurring edits and deletions. The handlers currently accept unknown scopes (PUT returns 200), accept an invalid occurrence date (DELETE returns 204), accept end == start on PUT, coerce the request's all_day=false into an all-day event with end = start + 1 day, and store an all-day end as the next midnight.",
+          "instructions": "In the event update/delete request handling: (a) read `scope` from the query string in PUT and DELETE and, if present and not one of `\"this\"`, `\"all\"`, `\"\"`, return `jsonify({\"error\": \"Invalid scope\"}), 400`; treat a missing scope as `\"all\"`. (b) When scope is `\"this\"`, parse the occurrence date argument (`date` / `occurrence_date`, format `%Y-%m-%d`) with `datetime.strptime`; on ValueError return `jsonify({\"error\": \"Invalid occurrence date\"}), 400` instead of silently returning 204/200. (c) In PUT, take `all_day = payload.get(\"all_day\", existing_event.all_day)` and never derive all_day from midnight times; then run the exact same validation used by POST: if `all_day` is false and `end <= start`, or `all_day` is true and `end.date() < start.date()`, return `jsonify({\"error\": \"End must be after start\"}), 400` and store nothing. (d) For all-day events, normalise start and end to `f\"{value}T00:00:00\"` using the dates exactly as submitted (start = selected date, end = selected end date, defaulting to the start date) and never add one day to the end."
+        },
+        {
+          "path": "calendar_app/services/recurrence_service.py",
+          "target": "code",
+          "reason": "REQ-006 states that an event spanning 2025-03-10 to 2025-03-12 appears in the day cells of 10, 11 and 12 March, and REQ-009 defines an all-day event by a single inclusive date. The expander currently treats the all-day end date as exclusive, so an all-day event 2025-03-10..2025-03-12 yields only 10 and 11 and a one-day all-day event would yield nothing.",
+          "instructions": "In the all-day multi-day expansion helper (the code that yields covered dates for an all-day event), change the loop bound to include the end date: iterate `d = start.date()` while `d <= end.date()` (inclusive), appending `d` and advancing by one day, instead of stopping at `end.date() - 1 day` / using `range(start, end)` with an exclusive end. Keep timed-event expansion unchanged. After the change, an all-day event 2025-03-10..2025-03-12 must yield [2025-03-10, 2025-03-11, 2025-03-12] and a one-day all-day event 2025-03-10 must yield [2025-03-10]."
+        },
+        {
+          "path": "calendar_app/services/event_service.py",
+          "target": "code",
+          "reason": "REQ-012 requires a \"this occurrence only\" edit to change only the selected occurrence (2025-03-17 becomes \"Team Sync (moved)\" while 2025-03-10 keeps \"Team Sync\") and an \"all occurrences\" deletion to remove the whole series; REQ-009 requires all-day occurrences to be shown without a time label. The service currently keys exception records by series only, so every occurrence of the series gets the exception title, and it always emits a start/end time for all-day occurrences.",
+          "instructions": "In the occurrence-building path: (a) store/read exceptions keyed by the pair `(series_id, occurrence_date.isoformat())` – the exception must record the original occurrence date it replaces; (b) in `list_occurrences` (and the batching helper used by `test_list_occurrences_batches_exception_lookups_for_series`), build the lookup map keyed by `(series_id, occurrence_date)` and apply an exception's title/start/end/description only to the occurrence whose date equals the exception's original date, leaving all other occurrences of the series at the series values (2025-03-10 -> \"Team Sync\", 2025-03-17 -> \"Team Sync (moved)\"); never mutate the series event when scope is \"this\"; (c) when serialising an occurrence whose event has `all_day` true, set the occurrence dict's `\"start\"` and `\"end\"` keys to `None` (keep `date` / `occurrence_date` as the ISO date string) so no time label is produced."
+        },
+        {
+          "path": "calendar_app/persistence/event_repository.py",
+          "target": "code",
+          "reason": "REQ-015 and NFR-003 require stored events to be read back unchanged (0 lost or altered records after a reopen). The repository writes `created_at` with a seconds-only format, so a re-read event's `created_at` (\"2026-11-26T13:43:52\") differs from the saved entity's (\"2026-11-26T13:43:52.492426\").",
+          "instructions": "In the insert/update code, bind `event.created_at` verbatim (the full ISO 8601 string produced by the Event model, including microseconds) instead of reformatting it with `strftime('%Y-%m-%dT%H:%M:%S')` or truncating it; read it back as-is in the row-to-Event mapper. If a fixed-width column format must be kept, instead assign the persisted value back onto the entity (`event.created_at = normalised_value`) before returning it from save/find_by_id so that `stored.to_dict() == saved.to_dict()` after insert and after reopening the database file for 10 and 1000 events."
+        }
+      ],
+      "before": "206 passed, 16 failed",
+      "after": "219 passed, 3 failed"
+    },
+    {
+      "round": 2,
+      "at": "2026-11-26T12:58:53+00:00",
+      "analysis": "The all-day normalization advances the end date to the next day, so an all-day event on 2025-03-10 is returned with end 2025-03-11T00:00:00, violating REQ-009's single-date representation. The end-after-start test uses an all-day event, but all-day events have no start/end times and are exempt from REQ-003's timed-range rule. The occurrence-scope update does not require an occurrence date, so it returns 200 instead of 400 for REQ-012.",
+      "fixes": [
+        {
+          "path": "calendar_app/services/event_service.py",
+          "target": "code",
+          "reason": "All-day normalization advances end to the next day (failing REQ-009/REQ-001 and the test's end assertion), and occurrence-scope updates lack occurrence_date validation (failing REQ-012).",
+          "instructions": "In the all-day normalization branch (e.g., `_normalize_all_day` or `create_event`), set `end` to the same date as `start` at `23:59:59` (e.g., `2025-03-10T23:59:59`) instead of `start + 1 day`; keep the end-after-start validation passing for this normalized end. In `update_event` or the PUT handler, when the recurrence scope is `occurrence` (or `this_occurrence`/`single`), require a non-empty `occurrence_date`; if missing, raise a validation error so the API returns HTTP 400 with JSON `{\"error\": \"Occurrence date is required\"}` and does not update the event."
+        },
+        {
+          "path": "tests/test_edit_delete_event.py",
+          "target": "test",
+          "reason": "The test uses an all-day event to assert REQ-003's end-after-start rejection, but all-day events have no start/end times (REQ-009) and are normalized to a single date; the setup is wrong.",
+          "instructions": "In `test_put_event_rejects_end_equal_to_start`, create a timed event first (`all_day=False`, `start='2025-03-10T10:00:00'`, `end='2025-03-10T11:00:00'`), then PUT to `/api/events/<id>` with `all_day=False`, `start='2025-03-10T10:00:00'`, `end='2025-03-10T10:00:00'`; assert `response.status_code == 400` and that the JSON error contains `'End must be after start'`."
+        }
+      ],
+      "before": "219 passed, 3 failed",
+      "after": "221 passed, 1 failed"
+    },
+    {
+      "round": 3,
+      "at": "2026-11-26T13:00:14+00:00",
+      "analysis": "The failing test asserts that an all-day event created for 2025-03-10 is returned with an `end` value on 2025-03-10, but the service normalizes the end to '2025-03-11T00:00:00' (exclusive next midnight). REQ-009 defines an all-day event as having one date with no start/end time, so the stored end must remain on the same date; otherwise the event also leaks into the 2025-03-11 day cell under REQ-006's coverage rule. The fix is in the code, not the test: keep the day's own boundaries (start '<date>T00:00:00', end '<date>T23:59:59') so end is still strictly after start for REQ-003 and no other date is covered.",
+      "fixes": [
+        {
+          "path": "calendar_app/services/event_service.py",
+          "target": "code",
+          "reason": "REQ-009 states an all-day event \"has a date but no start or end time\"; the service currently turns the all-day date 2025-03-10 into end '2025-03-11T00:00:00', i.e. an event spanning two calendar dates, which the failing assertion (event[\"end\"].startswith(\"2025-03-10\")) correctly rejects and which would also violate REQ-006 day-cell coverage.",
+          "instructions": "In the all-day normalization used by create_event/update_event (where payload['all_day'] is true), stop rolling the end to the next midnight. Derive the date from the submitted start (accept both '2025-03-10' and '2025-03-10T00:00:00'), then set start = f\"{day}T00:00:00\" and end = f\"{day}T23:59:59\" for the same day. If a distinct end date is supplied for a multi-day all-day event, apply 'T00:00:00' to start and 'T23:59:59' to that end date instead of adding a day. Keep all_day True in the stored/returned record and keep the existing 'YYYY-MM-DDTHH:MM:SS' string format. Verify the REQ-003 check still passes (23:59:59 > 00:00:00) and that the response for {title:'Holiday', start:'2025-03-10', end:'2025-03-10', all_day:true} is start '2025-03-10T00:00:00', end '2025-03-10T23:59:59'."
+        }
+      ],
+      "before": "221 passed, 1 failed",
+      "after": "220 passed, 2 failed"
+    },
+    {
+      "round": 1,
+      "at": "2026-11-26T13:11:37+00:00",
+      "analysis": "Both failures share one root cause: the backend treats an all-day event as a midnight-to-23:59:59 timed range. The service normalizes a date-only all-day payload into start=\"YYYY-MM-DDT00:00:00\" and end=\"YYYY-MM-DDT23:59:59\", and the occurrence expansion emits a synthesized start/end date-time for the all-day occurrence. REQ-009 states an all-day event has a date but no start or end time and must be displayed without a time label, so the code must store date-only values and expose all-day occurrences without start/end times.",
+      "fixes": [
+        {
+          "path": "calendar_app/services/event_service.py",
+          "target": "code",
+          "reason": "REQ-009 requires an all-day event to have a date but no start or end time; the service currently normalizes the supplied date into a full-day timed range (start \"2025-03-10T00:00:00\", end \"2025-03-10T23:59:59\"), which is why `_has_no_time_of_day(event[\"end\"])` fails.",
+          "instructions": "In the create/update normalizer (any shared helper such as `_normalize_times`/`_apply_all_day` called from create_event and update_event), when `all_day` is true, keep only the date and store BOTH `start` and `end` as the plain ISO date string, e.g. `\"2025-03-10\"` (use `date.fromisoformat(value.split(\"T\")[0]).isoformat()`), never `\"2025-03-10T00:00:00\"` or `\"2025-03-10T23:59:59\"`. Strip any time component the client sent. For all-day events compare the dates only (equal dates are valid) and skip the \"End must be after start\" error so an all-day payload with start == end == date is still created."
+        },
+        {
+          "path": "calendar_app/services/recurrence_service.py",
+          "target": "code",
+          "reason": "REQ-009 requires all-day events to be displayed without a time label, so an all-day occurrence must not carry a time-of-day; the expansion currently returns `start: \"2025-03-10T00:00:00\"`, failing `assert occurrence.get(\"start\") is None`, while the test correctly expects `date`/`occurrence_date` only.",
+          "instructions": "In the occurrence builder used to expand a series (e.g. `expand_series`/`_build_occurrence`), when the source event is all-day (`all_day` true), return the occurrence dict with `date` and `occurrence_date` set to the occurrence date (\"2025-03-10\") and `start`/`end` set to None (or omitted entirely), never a date-time such as \"2025-03-10T00:00:00\". Keep the timed path unchanged: for non-all-day events continue to emit occurrence `start`/`end` date-times built from the occurrence date plus the series' start/end time-of-day."
+        }
+      ],
+      "before": "220 passed, 2 failed",
+      "after": "219 passed, 3 failed"
+    },
+    {
+      "round": 2,
+      "at": "2026-11-26T13:13:45+00:00",
+      "analysis": "All three failures share one root cause in the recurrence/occurrence expansion for all-day (date-only) events: the all-day branch treats the event's end date as an exclusive bound. A one-day all-day event with start == end therefore expands to zero occurrences, which makes the all-day listing test and the PUT all-day-flag test return no titles, and a 2025-03-10 to 2025-03-12 all-day event expands only to 10 and 11 March instead of 10, 11 and 12 March. The tests are correct per REQ-009 (single date all-day event) and REQ-006 (a spanning event must appear in every covered day cell), so the recurrence code must use inclusive end-date semantics for all-day events.",
+      "fixes": [
+        {
+          "path": "calendar_app/services/recurrence_service.py",
+          "target": "code",
+          "reason": "The all-day occurrence expansion excludes the event's end date. This violates REQ-009, which permits a single-date all-day event (start date == end date) that must still be listed, and REQ-006, whose acceptance criterion requires an event spanning 2025-03-10 to 2025-03-12 to appear on 10, 11 and 12 March.",
+          "instructions": "In RecurrenceService, locate the helper that computes the dates covered by an event (e.g. the all-day branch of expand/occurrences_for_event/_covered_dates). For all_day=True, normalize both endpoints to dates with datetime.fromisoformat(value).date() (or strip at 'T' for date-only strings), then iterate from start_date through end_date inclusive, e.g. `current = start_date; while current <= end_date: append(current); current += timedelta(days=1)` or `range((end_date - start_date).days + 1)`. For a weekly series, repeat this inclusive span from each weekly occurrence's start date so a 3-day all-day series covers three days per occurrence. Keep each generated occurrence marked all_day=True with empty/None time fields so the API and UI emit no time label. Leave the timed-event branch unchanged; do not add an extra day for timed events ending exactly at 00:00."
+        }
+      ],
+      "before": "219 passed, 3 failed",
+      "after": "220 passed, 2 failed"
+    },
+    {
+      "round": 3,
+      "at": "2026-11-26T13:20:48+00:00",
+      "analysis": "Both failing tests share one root cause. The all-day event is persisted correctly with start == end at 00:00 (exactly what the all_day_payload fixture sends, and what REQ-009 describes: a date with no times), and a PUT that only flips all_day succeeds and stores that row. However, the occurrence listing returns an empty list: the backend expands/filters occurrences with a strict half-open overlap test (occ_start < range_end and occ_end > range_start), which is never true for a zero-length interval, so every all-day event is silently dropped from range queries. The fix is to give all-day events an effective end of end-of-day (or next-midnight exclusive) wherever occurrences are filtered by a range, while still emitting one occurrence per occurrence date.",
+      "fixes": [
+        {
+          "path": "calendar_app/services/recurrence_service.py",
+          "target": "code",
+          "reason": "The recurrence/occurrence range filter drops all-day events. An all-day event is stored with start == end at 00:00 (REQ-009: it has a date and no times), so the strict overlap test used when expanding occurrences (occ_start < range_end and occ_end > range_start) is never true and the event never appears in an occurrence list. REQ-009 and REQ-004 require the all-day event (including one whose all_day flag was just set by a PUT) to remain visible on its date, with no time label.",
+          "instructions": "Find the overlap test used when expanding an event for a requested range (the condition inside `expand(event, range_start, range_end)` or its helper such as `_overlaps` / `_in_range` / `occurs_in_range`). Compute an effective end per occurrence: subclass unchanged for timed events (use the stored `end`), but when `event.all_day` is true use `datetime.combine(event.end.date() + timedelta(days=1), time.min)` (exclusive next midnight; equivalently 23:59:59.999999 of `event.end`'s date). Include the occurrence when `occ_start < range_end and effective_end > range_start`. Keep emitting exactly one occurrence per occurrence date (the start date) carrying `all_day=True` and no invented time, so a non-recurring all-day event on 2025-03-10 is returned exactly once for a query covering 2025-03-10 (e.g. start=2025-03-10, end=2025-03-10 or end=2025-03-11), and a PUT that changes a 2025-03-10 event to all_day keeps returning it."
+        },
+        {
+          "path": "calendar_app/services/event_service.py",
+          "target": "code",
+          "reason": "If the service that assembles the occurrence list applies the same strict `event.end > range_start` test after expansion (a common place for this filter), all-day events with start == end are still excluded even when the recurrence service yields them, violating REQ-009 (all-day event shown on its date) and REQ-004 (an event whose all_day flag changed by PUT must stay visible).",
+          "instructions": "In the occurrence-listing method used by GET /api/events and GET /api/events/occurrences (e.g. `list_occurrences(start, end)` / `events_in_range(start, end)`), replace the strict overlap check with an all-day-aware one: for `event.all_day`, use effective_end = `datetime.combine(event.end.date() + timedelta(days=1), time.min)`; otherwise the stored end. Keep the occurrence when `occ_start < range_end and effective_end > range_start`, and pass the event's `all_day` flag through unchanged in the serialized occurrence so the response has no time label. Do not de-duplicate occurrences by start time in a way that removes the all-day occurrence."
+        },
+        {
+          "path": "calendar_app/persistence/event_repository.py",
+          "target": "code",
+          "reason": "If the candidate-event query used by the occurrence endpoint filters with a half-open predicate such as `WHERE start < :range_end AND end > :range_start`, zero-length all-day rows (start == end, per REQ-009) never match and the occurrence list is built from an empty candidate set, so the all-day event is missing from the response.",
+          "instructions": "Change the WHERE clause of the range query (`list_events_in_range` / `find_in_range` / equivalent) so all-day rows are retained, e.g. `WHERE start < :range_end AND (end > :range_start OR (all_day = 1 AND date(start) <= date(:range_end) AND date(end) >= date(:range_start)))`. For recurring series, select candidates with `start <= :range_end` (not requiring `start >= :range_start`) so later weekly occurrences and an all-day event on 2025-03-10 are passed to the recurrence expansion instead of being filtered out in SQL."
+        }
+      ],
+      "before": "220 passed, 2 failed",
+      "after": "220 passed, 2 failed"
+    }
+  ],
+  "updated_at": "2026-11-26T13:58:48+00:00"
+}

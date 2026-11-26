@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "project": "Calendar-App",
+  "plan": {
+    "package": "calendar_app",
+    "framework": "flask",
+    "entrypoint": "calendar_app/__main__.py",
+    "run_command": "python -m calendar_app",
+    "dependencies": [
+      "flask>=3.0,<4"
+    ],
+    "files": [
+      {
+        "path": "calendar_app/domain/errors.py",
+        "purpose": "Domain exceptions: NotFoundError for a missing event id plus a small ValidationError carrying the user-facing validation message used across entity, rule and service validation.",
+        "classes": [
+          "NotFoundError"
+        ],
+        "req_ids": [
+          "REQ-002",
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-010",
+          "REQ-014"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "calendar_app/domain/recurrence_rule.py",
+        "purpose": "Weekly recurrence value object with frequency, anchored weekday, until_date/count limit, its validate(start) rules and to_dict serialisation.",
+        "classes": [
+          "RecurrenceRule"
+        ],
+        "req_ids": [
+          "REQ-010",
+          "REQ-014"
+        ],
+        "depends_on": [
+          "calendar_app/domain/errors.py"
+        ]
+      },
+      {
+        "path": "calendar_app/domain/event.py",
+        "purpose": "Event entity built from or updated with request data, normalising all-day start/end, anchoring the recurrence rule on the start weekday and validating title, time range and rule.",
+        "classes": [
+          "Event"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-004",
+          "REQ-009",
+          "REQ-010",
+          "REQ-014",
+          "REQ-015"
+        ],
+        "depends_on": [
+          "calendar_app/domain/errors.py",
+          "calendar_app/domain/recurrence_rule.py"
+        ]
+      },
+      {
+        "path": "calendar_app/domain/occurrence.py",
+        "purpose": "Occurrence read model for one rendered event instance with date, times, all-day/series flags, description, recurrence rule and its to_dict serialisation.",
+        "classes": [
+          "Occurrence"
+        ],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-011",
+          "REQ-014",
+          "REQ-016"
+        ],
+        "depends_on": [
+          "calendar_app/domain/recurrence_rule.py"
+        ]
+      },
+      {
+        "path": "calendar_app/domain/event_exception.py",
+        "purpose": "Exception record that ties an original occurrence date of a series to a cancellation flag or overridden field values.",
+        "classes": [
+          "EventException"
+        ],
+        "req_ids": [
+          "REQ-012"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "calendar_app/services/recurrence_service.py",
+        "purpose": "Expands weekly series into occurrences inside a date range, converts plain events to their single occurrence and applies exception records for single-occurrence edits and cancellations.",
+        "classes": [
+          "RecurrenceService"
+        ],
+        "req_ids": [
+          "REQ-010",
+          "REQ-011",
+          "REQ-012"
+        ],
+        "depends_on": [
+          "calendar_app/domain/event.py",
+          "calendar_app/domain/occurrence.py",
+          "calendar_app/domain/event_exception.py"
+        ]
+      },
+      {
+        "path": "calendar_app/services/event_service.py",
+        "purpose": "Application service with create/update/delete (scope-aware), get_event, list_occurrences with one batched exception lookup, title search and validation, raising NotFoundError for unknown ids.",
+        "classes": [
+          "EventService"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-009",
+          "REQ-010",
+          "REQ-012",
+          "REQ-013",
+          "REQ-014",
+          "NFR-002"
+        ],
+        "depends_on": [
+          "calendar_app/domain/errors.py",
+          "calendar_app/domain/event.py",
+          "calendar_app/domain/event_exception.py",
+          "calendar_app/domain/occurrence.py",
+          "calendar_app/services/recurrence_service.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "calendar_app/persistence/event_repository.py",
+        "purpose": "SQLite gateway that creates the schema and stores, updates, deletes and queries events and exceptions, including range lookups with overlapping plain events plus intersecting series and batched exception fetches.",
+        "classes": [
+          "EventRepository"
+        ],
+        "req_ids": [
+          "REQ-013",
+          "REQ-015",
+          "REQ-017",
+          "NFR-002",
+          "NFR-003",
+          "NFR-006"
+        ],
+        "depends_on": [
+          "calendar_app/domain/event.py",
+          "calendar_app/domain/recurrence_rule.py",
+          "calendar_app/domain/event_exception.py"
+        ]
+      },
+      {
+        "path": "calendar_app/api/api_server.py",
+        "purpose": "Flask ApiServer that builds the app, serves the static frontend, exposes the JSON /api endpoints for events, occurrences, search and scoped updates/deletes, and maps NotFoundError to 404 and validation errors to 400 JSON bodies.",
+        "classes": [
+          "ApiServer"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-004",
+          "REQ-005",
+          "REQ-012",
+          "REQ-013",
+          "REQ-014",
+          "REQ-015",
+          "REQ-017",
+          "NFR-004",
+          "NFR-006"
+        ],
+        "depends_on": [
+          "calendar_app/domain/errors.py",
+          "calendar_app/services/event_service.py"
+        ]
+      },
+      {
+        "path": "calendar_app/config.py",
+        "purpose": "Reads host, port and SQLite database path from environment variables with loopback/8000 defaults so the app binds locally and Docker can override them to 0.0.0.0 and a mounted volume path.",
+        "classes": [],
+        "req_ids": [
+          "REQ-015",
+          "REQ-017",
+          "NFR-006"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "calendar_app/app.py",
+        "purpose": "App factory create_app(db_path) that builds the repository, services and ApiServer, wires them together and returns the Flask application for tests and the entrypoint.",
+        "classes": [],
+        "req_ids": [
+          "REQ-015",
+          "REQ-017",
+          "NFR-006"
+        ],
+        "depends_on": [
+          "calendar_app/api/api_server.py",
+          "calendar_app/services/event_service.py",
+          "calendar_app/services/recurrence_service.py",
+          "calendar_app/persistence/event_repository.py"
+        ]
+      },
+      {
+        "path": "calendar_app/__main__.py",
+        "purpose": "Entrypoint that reads host, port and database path from config/environment, calls create_app and starts the Flask server so the app runs with python -m calendar_app directly or inside the Docker container.",
+        "classes": [],
+        "req_ids": [
+          "REQ-017",
+          "NFR-006"
+        ],
+        "depends_on": [
+          "calendar_app/app.py",
+          "calendar_app/config.py"
+        ]
+      },
+      {
+        "path": "calendar_app/static/index.html",
+        "purpose": "Single-page shell with the toolbar, month/week view containers, search panel, event dialog, reminder banner placeholders and script/style includes.",
+        "classes": [],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-008",
+          "REQ-013",
+          "REQ-016",
+          "NFR-005"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "calendar_app/static/styles.css",
+        "purpose": "Stylesheet for the month grid, week time grid, event dialog, search results and reminder banner.",
+        "classes": [],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-016",
+          "NFR-005"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html"
+        ]
+      },
+      {
+        "path": "calendar_app/static/js/calendar_page.js",
+        "purpose": "Frontend controller that loads and renders month and week grids from /api/events, navigates periods, opens details via /api/events/<id>, renders occurrences and runs the reminder polling timer.",
+        "classes": [
+          "CalendarPage"
+        ],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-008",
+          "REQ-011",
+          "REQ-014",
+          "REQ-016",
+          "NFR-001",
+          "NFR-005"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html",
+          "calendar_app/api/api_server.py",
+          "calendar_app/static/js/event_form_dialog.js",
+          "calendar_app/static/js/search_panel.js",
+          "calendar_app/static/js/reminder_banner.js"
+        ]
+      },
+      {
+        "path": "calendar_app/static/js/event_form_dialog.js",
+        "purpose": "Create/edit dialog that collects title, times, all-day flag, recurrence and description, receives the already-fetched event JSON for editing/details, posts/puts/deletes through the API, and shows validation messages, delete confirmation and the occurrence-scope prompt.",
+        "classes": [
+          "EventFormDialog"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-009",
+          "REQ-010",
+          "REQ-012",
+          "REQ-014"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html",
+          "calendar_app/api/api_server.py"
+        ]
+      },
+      {
+        "path": "calendar_app/static/js/search_panel.js",
+        "purpose": "Search input and result list that calls /api/search and renders each match with its date and time, including the empty 'No events found' state.",
+        "classes": [
+          "SearchPanel"
+        ],
+        "req_ids": [
+          "REQ-013",
+          "NFR-002"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html",
+          "calendar_app/api/api_server.py"
+        ]
+      },
+      {
+        "path": "calendar_app/static/js/reminder_banner.js",
+        "purpose": "In-app banner that de-duplicates due occurrences by event_id/occurrence_date in notified_keys and shows 'Reminder: <title>' once per occurrence.",
+        "classes": [
+          "ReminderBanner"
+        ],
+        "req_ids": [
+          "REQ-016"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html"
+        ]
+      },
+      {
+        "path": "calendar_app/static/js/main.js",
+        "purpose": "Bootstrap script that instantiates the reminder banner, search panel, event dialog and calendar page, wires them together and starts the reminder timer.",
+        "classes": [],
+        "req_ids": [
+          "REQ-006",
+          "REQ-016",
+          "NFR-005"
+        ],
+        "depends_on": [
+          "calendar_app/static/index.html",
+          "calendar_app/static/js/calendar_page.js",
+          "calendar_app/static/js/event_form_dialog.js",
+          "calendar_app/static/js/search_panel.js",
+          "calendar_app/static/js/reminder_banner.js"
+        ]
+      }
+    ]
+  },
+  "design_revision": 7,
+  "requirements_revision": 3,
+  "files": [
+    {
+      "path": "calendar_app/domain/errors.py",
+      "status": "generated",
+      "sha256": "2a62c54d30ea6beca23a180074b8a5d27d0a36a885100633d17bc9d2e0c4e4a4",
+      "updated_at": "2026-11-25T20:42:27+00:00"
+    },
+    {
+      "path": "calendar_app/domain/recurrence_rule.py",
+      "status": "generated",
+      "sha256": "36dd0697d3e6766632d0a7e6ca38a53f678f33984bd44893b9701f3f08868638",
+      "updated_at": "2026-11-25T20:44:18+00:00"
+    },
+    {
+      "path": "calendar_app/domain/event.py",
+      "status": "generated",
+      "sha256": "f9cfee95c93af1135b1b4294e9fa4dd76a4d6d88fa5419ec6ff779ecd175b68d",
+      "updated_at": "2026-11-25T20:46:07+00:00"
+    },
+    {
+      "path": "calendar_app/domain/occurrence.py",
+      "status": "edited",
+      "sha256": "13d217cf92aaa007373f365c43a155085e4cb07364008df99b19ad19cd14bc88",
+      "updated_at": "2026-11-26T13:55:17+00:00"
+    },
+    {
+      "path": "calendar_app/domain/event_exception.py",
+      "status": "generated",
+      "sha256": "c65c77da72103db8648eb4fe4ce0d32d2f42d00dd1447648d2fca11b7cd6c6d5",
+      "updated_at": "2026-11-25T20:43:26+00:00"
+    },
+    {
+      "path": "calendar_app/services/recurrence_service.py",
+      "status": "edited",
+      "sha256": "47fb4010f6447e4763f6b1d77677e86765873eb9ab00bc81401eb350c1d9c7f4",
+      "updated_at": "2026-11-26T13:17:54+00:00"
+    },
+    {
+      "path": "calendar_app/services/event_service.py",
+      "status": "edited",
+      "sha256": "521f01b59b0ef76d4e72eeb76486408517120811cf3d166c95e35587b35e3b16",
+      "updated_at": "2026-11-26T13:20:04+00:00"
+    },
+    {
+      "path": "calendar_app/persistence/event_repository.py",
+      "status": "edited",
+      "sha256": "61645800b0fd9a9b8dc306c8f619b5b1d835a21efbec97d9f87f1c429e9c83ca",
+      "updated_at": "2026-11-26T13:20:46+00:00"
+    },
+    {
+      "path": "calendar_app/api/api_server.py",
+      "status": "generated",
+      "sha256": "dc5f1fd7404f053c73a3c296c97f75020bb22905048b13a64cc9ed41abc471f0",
+      "updated_at": "2026-11-25T20:49:19+00:00"
+    },
+    {
+      "path": "calendar_app/config.py",
+      "status": "generated",
+      "sha256": "014457ddca7f163b6b8bc4af52394cf87951b4f2067a4077f206d7eab1cf4f4d",
+      "updated_at": "2026-11-25T20:42:23+00:00"
+    },
+    {
+      "path": "calendar_app/app.py",
+      "status": "edited",
+      "sha256": "27efd611a05773bfa7958f6a5eba7b17829634743215c6931c760033a1d1d4c7",
+      "updated_at": "2026-11-26T12:46:05+00:00"
+    },
+    {
+      "path": "calendar_app/__main__.py",
+      "status": "generated",
+      "sha256": "3fbecfb5dde12ded1475b940c63573f75a903edaf97bdc8594e4d6fdf90b5fd9",
+      "updated_at": "2026-11-25T20:51:49+00:00"
+    },
+    {
+      "path": "calendar_app/static/index.html",
+      "status": "generated",
+      "sha256": "b4c5b8dc359a07a90b6a728cdab3f5d64342e835623a0dc39c34556d66fb7291",
+      "updated_at": "2026-11-25T20:43:54+00:00"
+    },
+    {
+      "path": "calendar_app/static/styles.css",
+      "status": "generated",
+      "sha256": "13f77a78f298e7ccc3b92c12e3edac8c732382d6750886d70a11a2a9da18cf38",
+      "updated_at": "2026-11-25T20:44:53+00:00"
+    },
+    {
+      "path": "calendar_app/static/js/calendar_page.js",
+      "status": "generated",
+      "sha256": "5783fa36f229546ef38151aca38b8a4a7082760c337c1ab56d44c11525d8d602",
+      "updated_at": "2026-11-25T20:55:19+00:00"
+    },
+    {
+      "path": "calendar_app/static/js/event_form_dialog.js",
+      "status": "generated",
+      "sha256": "b2d71e207509845033ba1208c66c30b2b7f9ccfc815eba0deacf9d8919d004e3",
+      "updated_at": "2026-11-25T20:50:57+00:00"
+    },
+    {
+      "path": "calendar_app/static/js/search_panel.js",
+      "status": "generated",
+      "sha256": "f76ca1d7657745f75d634afb1506e066525b2ef550b5982d7bb7e2ca63ff3481",
+      "updated_at": "2026-11-25T20:51:38+00:00"
+    },
+    {
+      "path": "calendar_app/static/js/reminder_banner.js",
+      "status": "generated",
+      "sha256": "7e36be6309f626ea3ce2ca4449be7b6088fc6ab3382da9bcf08426b3ca9dfe34",
+      "updated_at": "2026-11-25T20:44:32+00:00"
+    },
+    {
+      "path": "calendar_app/static/js/main.js",
+      "status": "generated",
+      "sha256": "0e7c5734d9c735a4267749df17b89b76eb688b8cbe4dc359a385a92e79f6b635",
+      "updated_at": "2026-11-25T20:55:38+00:00"
+    }
+  ],
+  "problems": [],
+  "updated_at": "2026-11-26T13:55:17+00:00"
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar</title>
+  <!-- Served from the same origin as the Flask backend (127.0.0.1:8000) - REQ-017, NFR-004 -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- In-app reminder banner (REQ-016). Hidden until ReminderBanner.show(title) sets the text. -->
+  <div id="reminder-banner" class="reminder-banner" role="status" aria-live="polite" hidden>
+    <span id="reminder-message" class="reminder-message"></span>
+    <button type="button" id="reminder-dismiss" class="reminder-dismiss" aria-label="Dismiss reminder">&#215;</button>
+  </div>
+
+  <!-- Toolbar: view switch, period navigation and event creation (REQ-006, REQ-007, REQ-008) -->
+  <header class="toolbar">
+    <h1 class="app-title">Calendar</h1>
+
+    <div class="view-switch" role="group" aria-label="View">
+      <button type="button" id="btn-month-view" class="view-button is-active" aria-pressed="true">Month</button>
+      <button type="button" id="btn-week-view" class="view-button" aria-pressed="false">Week</button>
+    </div>
+
+    <div class="period-nav" role="group" aria-label="Period navigation">
+      <button type="button" id="btn-prev" class="nav-button" aria-label="Previous period">&#8249;</button>
+      <button type="button" id="btn-today" class="nav-button">Today</button>
+      <button type="button" id="btn-next" class="nav-button" aria-label="Next period">&#8250;</button>
+      <span id="period-label" class="period-label" aria-live="polite"></span>
+    </div>
+
+    <button type="button" id="btn-new-event" class="primary-button">New event</button>
+  </header>
+
+  <!-- Transient application messages, e.g. "Event not found" (REQ-014) -->
+  <div id="app-status" class="app-status" role="alert" hidden></div>
+
+  <main class="app-main">
+
+    <!-- Month view: 7-column grid of the days of the selected month (REQ-006) -->
+    <section id="month-view" class="calendar-view" aria-label="Month view">
+      <div id="month-header" class="month-header">
+        <div class="month-weekday">Mon</div>
+        <div class="month-weekday">Tue</div>
+        <div class="month-weekday">Wed</div>
+        <div class="month-weekday">Thu</div>
+        <div class="month-weekday">Fri</div>
+        <div class="month-weekday">Sat</div>
+        <div class="month-weekday">Sun</div>
+      </div>
+      <div id="month-grid" class="month-grid"></div>
+    </section>
+
+    <!-- Week view: 7 day columns, hour rows 00:00 - 23:00 (REQ-007) -->
+    <section id="week-view" class="calendar-view" aria-label="Week view" hidden>
+      <div id="week-header" class="week-header"></div>
+      <div id="week-body" class="week-body"></div>
+    </section>
+
+    <!-- Search panel: case-insensitive title search (REQ-013) -->
+    <aside id="search-panel" class="search-panel" aria-label="Search events">
+      <label class="search-label" for="search-input">Search events</label>
+      <div class="search-row">
+        <input id="search-input" class="search-input" type="search" placeholder="Search by title"
+               autocomplete="off" spellcheck="false">
+        <button type="button" id="search-clear" class="search-clear" aria-label="Clear search">Clear</button>
+      </div>
+      <ul id="search-results" class="search-results"></ul>
+      <p id="search-empty" class="search-empty" hidden>No events found</p>
+    </aside>
+
+  </main>
+
+  <!-- Create / edit / detail dialog (REQ-001, REQ-004, REQ-005, REQ-009, REQ-010, REQ-012, REQ-014) -->
+  <div id="event-dialog" class="dialog-backdrop" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title" class="dialog-title">New event</h2>
+
+      <form id="event-form" class="event-form" novalidate>
+        <div id="form-errors" class="form-errors" role="alert" hidden></div>
+
+        <div class="field">
+          <label for="field-title">Title</label>
+          <input id="field-title" name="title" type="text" maxlength="120" autocomplete="off" required>
+        </div>
+
+        <div class="field field-checkbox">
+          <input id="field-all-day" name="all_day" type="checkbox">
+          <label for="field-all-day">All day</label>
+        </div>
+
+        <!-- Shown instead of the time fields when the all-day flag is set (REQ-009) -->
+        <div id="allday-date-field" class="field" hidden>
+          <label for="field-date">Date</label>
+          <input id="field-date" name="date" type="date">
+        </div>
+
+        <!-- Hidden for all-day events so no time label is stored or shown (REQ-009) -->
+        <div id="time-fields" class="time-fields">
+          <div class="field">
+            <label for="field-start">Start</label>
+            <input id="field-start" name="start" type="datetime-local">
+          </div>
+          <div class="field">
+            <label for="field-end">End</label>
+            <input id="field-end" name="end" type="datetime-local">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="field-recurrence">Repeat</label>
+          <select id="field-recurrence" name="recurrence">
+            <option value="none">Does not repeat</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </div>
+
+        <!-- Weekly recurrence limit: exactly one of end date or occurrence count (REQ-010) -->
+        <div id="recurrence-fields" class="recurrence-fields" hidden>
+          <div class="field">
+            <label for="field-recurrence-limit">Ends</label>
+            <select id="field-recurrence-limit" name="recurrence_limit">
+              <option value="until">On a date</option>
+              <option value="count">After a number of occurrences</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="field-recurrence-until">End date</label>
+            <input id="field-recurrence-until" name="recurrence_until" type="date">
+          </div>
+          <div class="field">
+            <label for="field-recurrence-count">Occurrences</label>
+            <input id="field-recurrence-count" name="recurrence_count" type="number" min="1" step="1">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="field-description">Description</label>
+          <textarea id="field-description" name="description" rows="3" maxlength="1000"></textarea>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="btn-delete" class="danger-button" hidden>Delete</button>
+          <button type="button" id="btn-cancel" class="secondary-button">Cancel</button>
+          <button type="submit" id="btn-save" class="primary-button">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Classic scripts in dependency order; main.js bootstraps the page (NFR-005) -->
+  <script src="js/reminder_banner.js"></script>
+  <script src="js/search_panel.js"></script>
+  <script src="js/event_form_dialog.js"></script>
+  <script src="js/calendar_page.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

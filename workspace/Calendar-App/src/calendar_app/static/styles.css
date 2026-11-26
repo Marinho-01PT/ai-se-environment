@@ -1,0 +1,950 @@
+/* calendar_app/static/styles.css
+ *
+ * Stylesheet for the local calendar app. Covers the month grid (REQ-006), the
+ * week time grid (REQ-007), the in-app reminder banner (REQ-016) and the
+ * event dialog / search panel / toolbar used by the frontend scripts.
+ * Targets the current stable Google Chrome only (NFR-005), so modern CSS
+ * (custom properties, grid, flexbox) is used without vendor prefixes.
+ */
+
+/* --------------------------------------------------------------------------
+ * Design tokens
+ * ------------------------------------------------------------------------ */
+:root {
+  --font-stack: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-alt: #eef1f6;
+  --color-border: #d7dce4;
+  --color-border-strong: #b9c1cd;
+  --color-text: #1d2430;
+  --color-text-muted: #5d6879;
+  --color-text-faint: #8b94a3;
+
+  --color-primary: #2f6fed;
+  --color-primary-dark: #1f55c4;
+  --color-primary-soft: #e3ecfd;
+  --color-danger: #cf2f3d;
+  --color-danger-dark: #a71f2c;
+  --color-today: #fff4d6;
+  --color-event: #2f6fed;
+  --color-event-text: #ffffff;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-panel: 0 1px 2px rgba(20, 30, 50, 0.08), 0 4px 12px rgba(20, 30, 50, 0.06);
+  --shadow-dialog: 0 12px 40px rgba(15, 23, 40, 0.32);
+
+  --week-hour-height: 48px;
+  --week-axis-width: 64px;
+  --month-cell-min-height: 104px;
+
+  --transition-fast: 120ms ease-in-out;
+}
+
+/* --------------------------------------------------------------------------
+ * Base
+ * ------------------------------------------------------------------------ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-stack);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Generic helper toggled by the frontend scripts. */
+.is-hidden,
+[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * App shell / toolbar
+ * ------------------------------------------------------------------------ */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 1px 2px rgba(20, 30, 50, 0.05);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.period-label {
+  display: inline-block;
+  min-width: 190px;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.view-button,
+.nav-button,
+.primary-button,
+.secondary-button,
+.danger-button {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.view-button:hover,
+.nav-button:hover,
+.secondary-button:hover {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border-strong);
+}
+
+.view-button.is-active {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary-dark);
+  font-weight: 600;
+}
+
+.primary-button {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.primary-button:hover {
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+}
+
+.danger-button {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.danger-button:hover {
+  background-color: var(--color-danger-dark);
+  border-color: var(--color-danger-dark);
+}
+
+.view-button:focus-visible,
+.nav-button:focus-visible,
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+.danger-button:focus-visible,
+.search-clear:focus-visible,
+.reminder-dismiss:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.app-status {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+  min-height: 22px;
+  min-width: 1px;
+}
+
+.app-status.is-error {
+  color: var(--color-danger-dark);
+  background-color: #fbe6e8;
+}
+
+/* --------------------------------------------------------------------------
+ * Main layout: calendar area + search sidebar
+ * ------------------------------------------------------------------------ */
+.app-main {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 16px;
+  min-height: calc(100vh - 60px);
+}
+
+.calendar-view {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+ * Month view (REQ-006)
+ * ------------------------------------------------------------------------ */
+.month-header {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background-color: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.month-header-cell,
+.month-weekday {
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  text-align: center;
+  border-right: 1px solid var(--color-border);
+}
+
+.month-header-cell:last-child,
+.month-weekday:last-child {
+  border-right: none;
+}
+
+.month-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--month-cell-min-height), auto);
+  background-color: var(--color-border);
+  gap: 1px;
+  overflow-y: auto;
+}
+
+.month-cell,
+.month-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: var(--month-cell-min-height);
+  padding: 4px 5px 6px;
+  background-color: var(--color-surface);
+  overflow: hidden;
+  transition: background-color var(--transition-fast);
+}
+
+.month-cell:hover,
+.month-day:hover {
+  background-color: #fafbfd;
+}
+
+.month-cell.is-other-month,
+.month-day.is-other-month {
+  background-color: #f8f9fb;
+}
+
+.month-cell.is-other-month .month-cell-number,
+.month-cell.is-other-month .month-day-number,
+.month-day.is-other-month .month-day-number {
+  color: var(--color-text-faint);
+}
+
+.month-cell.is-today,
+.month-day.is-today {
+  background-color: var(--color-today);
+}
+
+.month-cell-number,
+.month-day-number {
+  align-self: flex-start;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-radius: 10px;
+}
+
+.month-cell.is-today .month-cell-number,
+.month-cell.is-today .month-day-number,
+.month-day.is-today .month-day-number {
+  background-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.month-events,
+.month-day-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.month-event,
+.month-event-entry {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border: none;
+  border-left: 3px solid var(--color-event);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-soft);
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.month-event:hover,
+.month-event-entry:hover {
+  background-color: #cfdffb;
+}
+
+.month-event.is-all-day,
+.month-event-entry.is-all-day,
+.month-allday-event {
+  background-color: var(--color-event);
+  border-left-color: var(--color-event);
+  color: var(--color-event-text);
+  font-weight: 600;
+}
+
+.month-event.is-all-day:hover,
+.month-event-entry.is-all-day:hover,
+.month-allday-event:hover {
+  background-color: var(--color-primary-dark);
+}
+
+.month-event-time,
+.event-time {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-event.is-all-day .month-event-time,
+.month-event-entry.is-all-day .month-event-time {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* All-day band above the timed area of a month cell, if the page groups them. */
+.month-allday,
+.month-allday-area {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 3px;
+  margin-bottom: 3px;
+  border-bottom: 1px dashed var(--color-border);
+}
+
+/* --------------------------------------------------------------------------
+ * Week view (REQ-007)
+ * ------------------------------------------------------------------------ */
+.week-header {
+  display: grid;
+  grid-template-columns: var(--week-axis-width) repeat(7, minmax(0, 1fr));
+  background-color: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.week-header-cell,
+.week-day-heading {
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-text-muted);
+  border-left: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.week-header-cell.is-today,
+.week-day-heading.is-today {
+  color: var(--color-primary-dark);
+  background-color: var(--color-today);
+}
+
+.week-header-spacer {
+  border-left: none;
+}
+
+.week-body {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: var(--week-axis-width) repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, auto);
+  overflow-y: auto;
+  max-height: calc(100vh - 170px);
+}
+
+.week-axis,
+.week-time-axis {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.week-hour-label {
+  height: var(--week-hour-height);
+  padding: 2px 6px 0 0;
+  font-size: 11px;
+  color: var(--color-text-faint);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--color-surface-alt);
+}
+
+.week-column {
+  position: relative;
+  border-left: 1px solid var(--color-border);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--color-border) 0,
+    var(--color-border) 1px,
+    transparent 1px,
+    transparent var(--week-hour-height)
+  );
+  min-height: calc(var(--week-hour-height) * 24);
+}
+
+.week-column.is-today {
+  background-color: rgba(255, 244, 214, 0.55);
+}
+
+.week-hour-row {
+  height: var(--week-hour-height);
+  border-bottom: 1px solid var(--color-surface-alt);
+}
+
+.week-event,
+.week-event-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: none;
+  border-left: 3px solid var(--color-primary-dark);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-event);
+  color: var(--color-event-text);
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(20, 30, 50, 0.25);
+  transition: filter var(--transition-fast);
+  z-index: 2;
+}
+
+.week-event:hover,
+.week-event-block:hover {
+  filter: brightness(1.08);
+  z-index: 3;
+}
+
+.week-event-title {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-event .event-time,
+.week-event-block .event-time {
+  display: block;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 10px;
+}
+
+.week-allday,
+.week-allday-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.week-allday-event {
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-event);
+  color: var(--color-event-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+ * Recurring badge shown in the detail view / event chips
+ * ------------------------------------------------------------------------ */
+.recurring-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+ * Search panel (REQ-013)
+ * ------------------------------------------------------------------------ */
+.search-panel {
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  align-self: flex-start;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+
+.search-panel h2,
+.search-panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.search-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.search-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.15);
+}
+
+.search-clear {
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.search-clear:hover {
+  background-color: var(--color-surface-alt);
+}
+
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.search-result {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.search-result:hover {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.search-result-title {
+  display: block;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-empty {
+  margin: 0;
+  padding: 10px 4px;
+  color: var(--color-text-faint);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+ * Event dialog (REQ-001, REQ-004, REQ-005, REQ-009, REQ-010, REQ-012, REQ-014)
+ * ------------------------------------------------------------------------ */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  background-color: rgba(15, 23, 40, 0.45);
+  overflow-y: auto;
+}
+
+.dialog-backdrop.is-hidden,
+.dialog {
+  display: none;
+}
+
+.dialog-backdrop:not(.is-hidden) .dialog {
+  display: block;
+}
+
+.dialog,
+.dialog-content {
+  width: 100%;
+  max-width: 480px;
+  padding: 20px 22px 18px;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+}
+
+.dialog-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.event-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field label,
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.field input[type="text"],
+.field input[type="date"],
+.field input[type="number"],
+.field input[type="datetime-local"],
+.field input[type="search"],
+.field select,
+.field textarea,
+.event-form input[type="text"],
+.event-form input[type="date"],
+.event-form input[type="number"],
+.event-form input[type="datetime-local"],
+.event-form select,
+.event-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.event-form input:focus,
+.event-form select:focus,
+.event-form textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.15);
+}
+
+.field textarea,
+.event-form textarea {
+  min-height: 84px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.event-form input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.checkbox-field,
+.field.is-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkbox-field label {
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.time-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recurrence-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-alt);
+}
+
+.recurrence-fields .field select,
+.recurrence-fields .field input {
+  background-color: var(--color-surface);
+}
+
+.form-errors {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-danger-dark);
+  font-size: 13px;
+}
+
+.form-errors:empty {
+  display: none;
+}
+
+.form-errors.is-visible {
+  border-color: #f0b7bc;
+  background-color: #fbe6e8;
+}
+
+.form-errors ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.error-message {
+  color: var(--color-danger-dark);
+  font-size: 13px;
+}
+
+.dialog-actions,
+.form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.dialog-actions .danger-button {
+  margin-right: auto;
+}
+
+/* Detail view rendering inside the dialog (REQ-014). */
+.event-details {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0 0 14px;
+}
+
+.event-details dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.event-details dd {
+  margin: 0;
+  color: var(--color-text);
+  word-break: break-word;
+}
+
+.event-description {
+  white-space: pre-wrap;
+}
+
+/* --------------------------------------------------------------------------
+ * Reminder banner (REQ-016)
+ * ------------------------------------------------------------------------ */
+.reminder-banner {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 320px;
+  max-width: min(90vw, 640px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #f0c36d;
+  border-top: none;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background-color: #fff7e0;
+  color: #6b4d05;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-panel);
+}
+
+.reminder-banner.is-hidden {
+  display: none !important;
+}
+
+.reminder-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reminder-dismiss {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid #e0b455;
+  border-radius: var(--radius-sm);
+  background-color: #ffffff;
+  color: #6b4d05;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reminder-dismiss:hover {
+  background-color: #fdf1d4;
+}
+
+/* --------------------------------------------------------------------------
+ * Small screens: stack the search panel below the calendar
+ * ------------------------------------------------------------------------ */
+@media (max-width: 960px) {
+  .app-main {
+    flex-direction: column;
+  }
+
+  .search-panel {
+    flex: 1 1 auto;
+    width: 100%;
+    max-height: none;
+  }
+
+  .period-label {
+    min-width: 130px;
+    font-size: 14px;
+  }
+}

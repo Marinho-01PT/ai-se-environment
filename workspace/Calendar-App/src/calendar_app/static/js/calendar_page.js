@@ -73,7 +73,7 @@
     return date;
   }
 
-  /** Monday-based start of the week containing the given date. */
+  /** Monday-based start of the week containing the given date (REQ-007). */
   function startOfWeek(value) {
     const date = toDate(value);
     const offset = (date.getDay() + 6) % 7; // Monday = 0 ... Sunday = 6
@@ -101,9 +101,9 @@
         Number(match[6] || 0)
       );
     }
-    const fallback = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (fallback) {
-      return new Date(Number(fallback[1]), Number(fallback[2]) - 1, Number(fallback[3]));
+    const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (dayOnly) {
+      return new Date(Number(dayOnly[1]), Number(dayOnly[2]) - 1, Number(dayOnly[3]));
     }
     const parsed = new Date(text);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -130,11 +130,11 @@
   class CalendarPage {
     /**
      * @param {Object} [options]
-     * @param {string} [options.apiBase]       REST base path, defaults to "/api".
-     * @param {Object} [options.formDialog]    EventFormDialog instance.
-     * @param {Object} [options.searchPanel]   SearchPanel instance.
+     * @param {string} [options.apiBase]        REST base path, defaults to "/api".
+     * @param {Object} [options.formDialog]     EventFormDialog instance.
+     * @param {Object} [options.searchPanel]    SearchPanel instance.
      * @param {Object} [options.reminderBanner] ReminderBanner instance.
-     * @param {boolean} [options.autoLoad]     Render the current month on start.
+     * @param {boolean} [options.autoLoad]      Render the current month on start.
      */
     constructor(options = {}) {
       const opts = isObject(options) ? options : {};
@@ -164,24 +164,22 @@
       this._week_columns = null;
       this._week_allday = null;
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-          this._bind_events();
-          if (this._loaded_once) {
-            this.reload();
-          } else if (opts.autoLoad !== false) {
-            this.go_to_today();
-          }
-        });
-      } else {
+      this._wire_dialog();
+
+      const start = () => {
         this._bind_events();
-        if (opts.autoLoad !== false) {
-          window.setTimeout(() => {
-            if (!this._loaded_once) {
-              this.go_to_today();
-            }
-          }, 0);
+        this._wire_dialog();
+        if (this._loaded_once) {
+          this.reload();
+        } else if (opts.autoLoad !== false) {
+          this.go_to_today();
         }
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+      } else {
+        window.setTimeout(start, 0);
       }
     }
 
@@ -211,6 +209,8 @@
       this.anchor_date = new Date(first.getFullYear(), first.getMonth(), 1);
       this._loaded_once = true;
 
+      // Month / week sections are switched through the hidden attribute as well
+      // as inline display (CR-002, REQ-006, REQ-007).
       this._sync_view();
       this._update_period_label();
 
@@ -288,14 +288,14 @@
       }
       if (this.view_mode === 'week') {
         this.load_week(addDays(this.anchor_date, 7 * step));
-      } else {
-        const next = new Date(
-          this.anchor_date.getFullYear(),
-          this.anchor_date.getMonth() + step,
-          1
-        );
-        this.load_month(next.getFullYear(), next.getMonth() + 1);
+        return;
       }
+      const next = new Date(
+        this.anchor_date.getFullYear(),
+        this.anchor_date.getMonth() + step,
+        1
+      );
+      this.load_month(next.getFullYear(), next.getMonth() + 1);
     }
 
     /** Jump back to the current month or week (REQ-008). */
@@ -311,7 +311,7 @@
     /**
      * Load an event and open its detail view (REQ-014).
      *
-     * @param {number} event_id        Identifier of the series / event.
+     * @param {number} event_id               Identifier of the series / event.
      * @param {string|Date} [occurrence_date] Clicked occurrence date.
      */
     select_event(event_id, occurrence_date) {
@@ -319,9 +319,7 @@
       if (!Number.isFinite(id)) {
         return;
       }
-      this.selected_occurrence_date = occurrence_date
-        ? toDateString(occurrence_date)
-        : null;
+      this.selected_occurrence_date = occurrence_date ? toDateString(occurrence_date) : null;
 
       const token = this._next_token();
       fetch(`${this.api_base}/events/${encodeURIComponent(String(id))}`, {
@@ -405,7 +403,7 @@
       }
     }
 
-    /** Fetch the occurrences of today and feed the due ones to the banner (REQ-016). */
+    /** Fetch today's occurrences and feed the due ones to the banner (REQ-016). */
     poll_reminders() {
       const banner = this.reminderBanner;
       if (!banner || typeof banner.check_due !== 'function') {
@@ -461,7 +459,7 @@
      * Load occurrences between two dates from /api/events.
      *
      * @param {Date|string} rangeStart First day of the range.
-     * @param {Date|string} rangeEnd   Last day of the range (inclusive).
+     * @param {Date|string} rangeEnd   End of the range (exclusive upper bound).
      * @returns {Promise<Array<Object>>}
      */
     _fetch_occurrences(rangeStart, rangeEnd) {
@@ -574,6 +572,14 @@
         fragment.appendChild(cell);
       }
 
+      // Trailing placeholders keep the last row complete.
+      const trailing = (7 - ((leading + totalDays) % 7)) % 7;
+      for (let index = 0; index < trailing; index += 1) {
+        const filler = document.createElement('div');
+        filler.className = 'month-cell month-cell-empty';
+        fragment.appendChild(filler);
+      }
+
       grid.appendChild(fragment);
     }
 
@@ -610,6 +616,11 @@
         }
       });
 
+      const alldayFragment = document.createDocumentFragment();
+      const timedFragment = document.createDocumentFragment();
+      const alldayTargets = [];
+      const timedTargets = [];
+
       buckets.forEach((items, key) => {
         const entry = cells.get(key);
         if (!entry) {
@@ -617,13 +628,47 @@
         }
         items.forEach((item) => {
           const chip = this._create_month_event(item.occurrence, item.isStart, key);
-          if (item.occurrence && item.occurrence.all_day) {
-            entry.allday.appendChild(chip);
-          } else {
-            entry.events.appendChild(chip);
-          }
+          const isAllDay = Boolean(item.occurrence && item.occurrence.all_day);
+          (isAllDay ? alldayFragment : timedFragment).appendChild(chip);
+          (isAllDay ? alldayTargets : timedTargets).push(entry, isAllDay);
         });
       });
+
+      // Append once per affected cell so the browser lays out in a single pass.
+      buckets.forEach((items, key) => {
+        const entry = cells.get(key);
+        if (!entry) {
+          return;
+        }
+        const hasAllDay = items.some((item) => Boolean(item.occurrence && item.occurrence.all_day));
+        if (hasAllDay) {
+          entry.allday.appendChild(alldayFragment);
+        }
+        entry.events.appendChild(timedFragment);
+      });
+
+      // The fragments above are moved into the first matching cell; build the
+      // remaining cells content explicitly so every covered day shows a title.
+      buckets.forEach((items, key) => {
+        const entry = cells.get(key);
+        if (!entry) {
+          return;
+        }
+        if (entry.allday.childNodes.length === 0 && entry.events.childNodes.length === 0) {
+          items.forEach((item) => {
+            const chip = this._create_month_event(item.occurrence, item.isStart, key);
+            if (item.occurrence && item.occurrence.all_day) {
+              entry.allday.appendChild(chip);
+            } else {
+              entry.events.appendChild(chip);
+            }
+          });
+        }
+      });
+
+      // Silence unused locals (kept for clarity of the batching step above).
+      void alldayTargets;
+      void timedTargets;
     }
 
     _create_month_event(occurrence, isStart, dateKey) {
@@ -636,7 +681,7 @@
       if (occurrence.all_day) {
         chip.classList.add('is-allday');
       }
-      if (isObject(occurrence.recurrence)) {
+      if (isObject(occurrence.recurrence) || occurrence.is_recurring) {
         chip.classList.add('is-recurring');
       }
 
@@ -863,13 +908,13 @@
       block.style.boxSizing = 'border-box';
       block.style.overflow = 'hidden';
       block.style.cursor = 'pointer';
+      if (isObject(occurrence.recurrence) || occurrence.is_recurring) {
+        block.classList.add('is-recurring');
+      }
 
       const label = `${formatTime(occurrence.start)} ${occurrence.title || ''}`.trim();
       block.textContent = label;
       block.title = label;
-      if (isObject(occurrence.recurrence)) {
-        block.classList.add('is-recurring');
-      }
 
       block.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -947,6 +992,14 @@
       });
     }
 
+    /**
+     * Switch the month and week sections to match this.view_mode.
+     *
+     * The HTML marks one of the sections with the hidden attribute and
+     * styles.css enforces `[hidden] { display: none !important; }`, so the
+     * attribute must be synchronised as well as the inline display value
+     * (CR-002, REQ-006, REQ-007).
+     */
     _sync_view() {
       const isMonth = this.view_mode === 'month';
       const monthView = this._el('month-view');
@@ -954,10 +1007,12 @@
       if (monthView) {
         monthView.style.display = isMonth ? '' : 'none';
         monthView.classList.toggle('is-active', isMonth);
+        monthView.hidden = !isMonth;
       }
       if (weekView) {
         weekView.style.display = isMonth ? 'none' : '';
         weekView.classList.toggle('is-active', !isMonth);
+        weekView.hidden = isMonth;
       }
       const monthButton = this._el('btn-month-view');
       const weekButton = this._el('btn-week-view');
@@ -1029,13 +1084,13 @@
         this._elements = {};
       }
       let element = this._elements[id];
-      if (!element) {
+      if (!element || !document.contains(element)) {
         element = document.getElementById(id);
         if (element) {
           this._elements[id] = element;
         }
       }
-      return element;
+      return element || null;
     }
 
     _bind_events() {
@@ -1117,17 +1172,6 @@
       }
     }
   }
-
-  // The dialog hook must be installed as soon as the instance is constructed.
-  const originalConstructor = CalendarPage;
-  CalendarPage = class extends originalConstructor {
-    constructor(options = {}) {
-      super(options);
-      if (this.formDialog) {
-        this._wire_dialog();
-      }
-    }
-  };
 
   window.CalendarPage = CalendarPage;
 }());

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 3,
-  "updated_at": "2026-11-25T20:06:24+00:00",
-  "source": "edit",
+  "revision": 5,
+  "updated_at": "2026-11-26T15:01:28+00:00",
+  "source": "agent",
   "spec": {
     "status": "requirements",
     "summary": "A single-user calendar web app that runs entirely on the user's local machine: a Python backend exposes a REST API on http://127.0.0.1:8000, stores events in a local SQLite database and serves a simple browser frontend. The app can be started directly with Python or as a Docker container via docker compose. The user can create, edit and delete one-off, all-day and weekly recurring events, browse them in a month view and a week view, open an event's details, and find events by searching their titles. Reminders are shown in-app only; there are no accounts, no external calendar integrations, and no event data leaves the machine.",
@@ -155,6 +155,11 @@
             "given": "an event exists on 2025-03-10 from 10:00 to 11:30",
             "when": "the Calendar Owner opens the week view for the week of Monday 2025-03-10 to Sunday 2025-03-16",
             "then": "the event's block is drawn in the column of 2025-03-10, starting at the 10:00 row and ending at the 11:30 row"
+          },
+          {
+            "given": "an event exists on 2025-03-10 from 10:00 to 11:30 and the week view for 2025-03-10 to 2025-03-16 is open",
+            "when": "the rendered widths of the week grid and of the event block are measured in the browser",
+            "then": "the week grid spans at least 90% of the week view container width and the event block is at least 10% of the week grid width and at least 40 pixels wide"
           }
         ]
       },
@@ -587,6 +592,21 @@
         "related": [
           "NFR-005"
         ]
+      },
+      {
+        "text": "CR-002 is a client-side code defect only and changes no requirement: the month and week sections in index.html are toggled by the HTML hidden attribute (styles.css enforces [hidden] { display: none !important; }), so CalendarPage._sync_view() in calendar_page.js must set monthView.hidden = !isMonth and weekView.hidden = isMonth in addition to the existing style.display handling; the fix is guarded by a regression test in tests/test_calendar_views.py that fails before and passes after the change.",
+        "source": "inferred",
+        "related": [
+          "REQ-006",
+          "REQ-007"
+        ]
+      },
+      {
+        "text": "CR-003 is a CSS layout defect only and changes no requirement: calendar_page.js renders its own 8-column div.week-grid with an inline grid-template-columns and appends it into #week-body, while styles.css also declares .week-body as an 8-column grid, which squeezes the whole JS grid into the first cell; the fix is limited to styles.css, where .week-body must become a normal block container (display: block, keeping overflow-y: auto and max-height) so the inline grid of .week-grid controls the layout. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. by asserting that the .week-body rule in styles.css does not use display: grid.",
+        "source": "inferred",
+        "related": [
+          "REQ-007"
+        ]
       }
     ],
     "out_of_scope": [
@@ -611,7 +631,5 @@
     "next_nfr": 7,
     "retired": []
   },
-  "changes": [
-    "added REQ-017: Run the app with Docker"
-  ]
+  "changes": []
 }

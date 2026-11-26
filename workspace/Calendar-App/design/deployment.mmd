@@ -3,7 +3,7 @@ flowchart TB
     Browser["Google Chrome - calendar frontend HTML CSS JS"]
     subgraph App["App process - single Python process serving the frontend and the API"]
       API["ApiServer - Flask REST API under /api on port 8000"]
-      STATIC["Static file handler"]
+      STATIC["Static file handler - index.html styles.css calendar_page.js"]
       SVC["EventService and RecurrenceService"]
       REPO["EventRepository using sqlite3"]
     end

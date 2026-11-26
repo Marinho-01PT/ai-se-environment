@@ -5,6 +5,10 @@
  * event dialog / search panel / toolbar used by the frontend scripts.
  * Targets the current stable Google Chrome only (NFR-005), so modern CSS
  * (custom properties, grid, flexbox) is used without vendor prefixes.
+ *
+ * CR-003: the week body is a plain block container; the 8-column layout of the
+ * week time grid is owned by the div.week-grid that calendar_page.js renders
+ * with an inline grid-template-columns (REQ-007).
  */
 
 /* --------------------------------------------------------------------------
@@ -396,6 +400,12 @@ h3 {
 
 /* --------------------------------------------------------------------------
  * Week view (REQ-007)
+ *
+ * Header row: one axis column plus seven day columns.
+ * Body:      a plain block container that scrolls vertically. The 8 column
+ *            layout is provided by div.week-grid, which calendar_page.js
+ *            builds with an inline grid-template-columns so that the JS grid
+ *            is not squeezed into a single cell of an outer grid (CR-003).
  * ------------------------------------------------------------------------ */
 .week-header {
   display: grid;
@@ -413,6 +423,8 @@ h3 {
   color: var(--color-text-muted);
   border-left: 1px solid var(--color-border);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .week-header-cell.is-today,
@@ -428,11 +440,19 @@ h3 {
 .week-body {
   position: relative;
   flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: var(--week-axis-width) repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, auto);
+  display: block;
   overflow-y: auto;
   max-height: calc(100vh - 170px);
+}
+
+/* The JS-built grid: its inline grid-template-columns wins over this rule. */
+.week-grid {
+  position: relative;
+  display: grid;
+  grid-auto-rows: minmax(0, auto);
+  align-items: stretch;
+  width: 100%;
+  background-color: var(--color-surface);
 }
 
 .week-axis,
@@ -453,7 +473,8 @@ h3 {
   border-bottom: 1px solid var(--color-surface-alt);
 }
 
-.week-column {
+.week-column,
+.week-day-column {
   position: relative;
   border-left: 1px solid var(--color-border);
   background-image: repeating-linear-gradient(
@@ -464,12 +485,15 @@ h3 {
     transparent var(--week-hour-height)
   );
   min-height: calc(var(--week-hour-height) * 24);
+  min-width: 0;
 }
 
-.week-column.is-today {
+.week-column.is-today,
+.week-day-column.is-today {
   background-color: rgba(255, 244, 214, 0.55);
 }
 
+.hour-row,
 .week-hour-row {
   height: var(--week-hour-height);
   border-bottom: 1px solid var(--color-surface-alt);
@@ -480,6 +504,7 @@ h3 {
   position: absolute;
   left: 2px;
   right: 2px;
+  min-width: 0;
   padding: 3px 6px;
   overflow: hidden;
   border: none;

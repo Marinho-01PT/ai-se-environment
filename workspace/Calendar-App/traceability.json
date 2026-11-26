@@ -1,0 +1,594 @@
+{
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Create a one-off event",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Create one-off event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "ApiServer",
+        "EventService",
+        "Event"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/js/event_form_dialog.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_create_event.py",
+        "tests/test_event_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Reject invalid event titles",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-02 Edit event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "EventService",
+        "Event",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_create_event.py",
+        "tests/test_edit_delete_event.py",
+        "tests/test_event_service_unit.py",
+        "tests/test_event_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "Reject events with an invalid time range",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-02 Edit event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "EventService",
+        "Event",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_create_event.py",
+        "tests/test_edit_delete_event.py",
+        "tests/test_event_service_unit.py",
+        "tests/test_event_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "Edit an existing event",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 Edit event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "ApiServer",
+        "EventService",
+        "NotFoundError",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/event_form_dialog.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_edit_delete_event.py",
+        "tests/test_event_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-005",
+      "title": "Delete an event after confirmation",
+      "kind": "functional",
+      "use_cases": [
+        "UC-03 Delete event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "ApiServer",
+        "EventService",
+        "NotFoundError",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/js/event_form_dialog.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_edit_delete_event.py",
+        "tests/test_event_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-006",
+      "title": "Month view",
+      "kind": "functional",
+      "use_cases": [
+        "UC-04 View month calendar"
+      ],
+      "classes": [
+        "CalendarPage",
+        "Occurrence"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js",
+        "calendar_app/static/styles.css"
+      ],
+      "test_files": [
+        "tests/test_calendar_views.py",
+        "tests/test_event_repository_unit.py",
+        "tests/test_recurrence_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-007",
+      "title": "Week view",
+      "kind": "functional",
+      "use_cases": [
+        "UC-05 View week calendar"
+      ],
+      "classes": [
+        "CalendarPage",
+        "Occurrence"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js",
+        "calendar_app/static/styles.css"
+      ],
+      "test_files": [
+        "tests/test_calendar_views.py",
+        "tests/test_recurrence_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-008",
+      "title": "Navigate between periods",
+      "kind": "functional",
+      "use_cases": [
+        "UC-06 Navigate periods"
+      ],
+      "classes": [
+        "CalendarPage"
+      ],
+      "code_files": [
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_calendar_views.py"
+      ]
+    },
+    {
+      "req_id": "REQ-009",
+      "title": "Create an all-day event",
+      "kind": "functional",
+      "use_cases": [
+        "UC-07 Create all-day event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "EventService",
+        "Event"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": [
+        "tests/test_create_event.py",
+        "tests/test_event_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-010",
+      "title": "Create a weekly recurring event",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 Edit event",
+        "UC-08 Create weekly recurring event"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "RecurrenceService",
+        "Event",
+        "RecurrenceRule",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/domain/recurrence_rule.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": [
+        "tests/test_event_service_unit.py",
+        "tests/test_event_unit.py",
+        "tests/test_recurrence_service_unit.py",
+        "tests/test_recurring_events.py"
+      ]
+    },
+    {
+      "req_id": "REQ-011",
+      "title": "Render recurring occurrences in the views",
+      "kind": "functional",
+      "use_cases": [
+        "UC-04 View month calendar",
+        "UC-05 View week calendar",
+        "UC-08 Create weekly recurring event"
+      ],
+      "classes": [
+        "CalendarPage",
+        "RecurrenceService",
+        "Occurrence"
+      ],
+      "code_files": [
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_calendar_views.py",
+        "tests/test_recurrence_service_unit.py",
+        "tests/test_recurring_events.py"
+      ]
+    },
+    {
+      "req_id": "REQ-012",
+      "title": "Edit or delete a single occurrence or the whole series",
+      "kind": "functional",
+      "use_cases": [
+        "UC-09 Edit or delete single occurrence or whole series"
+      ],
+      "classes": [
+        "EventFormDialog",
+        "ApiServer",
+        "EventService",
+        "RecurrenceService",
+        "EventException"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/event_exception.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": [
+        "tests/test_event_service_unit.py",
+        "tests/test_recurrence_service_unit.py",
+        "tests/test_recurring_events.py"
+      ]
+    },
+    {
+      "req_id": "REQ-013",
+      "title": "Search events by title",
+      "kind": "functional",
+      "use_cases": [
+        "UC-10 Search events by title"
+      ],
+      "classes": [
+        "SearchPanel",
+        "ApiServer",
+        "EventService",
+        "EventRepository"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/main.js",
+        "calendar_app/static/js/search_panel.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_event_repository_unit.py",
+        "tests/test_event_service_unit.py",
+        "tests/test_search_and_details.py"
+      ]
+    },
+    {
+      "req_id": "REQ-014",
+      "title": "Show event details",
+      "kind": "functional",
+      "use_cases": [
+        "UC-11 Show event details"
+      ],
+      "classes": [
+        "CalendarPage",
+        "EventFormDialog",
+        "ApiServer",
+        "EventService",
+        "Event",
+        "RecurrenceRule",
+        "Occurrence",
+        "NotFoundError",
+        "ValidationError"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/domain/errors.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/domain/recurrence_rule.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/event_form_dialog.js",
+        "calendar_app/static/js/main.js"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_search_and_details.py"
+      ]
+    },
+    {
+      "req_id": "REQ-015",
+      "title": "Persist events locally",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-02 Edit event",
+        "UC-03 Delete event",
+        "UC-13 Start the app"
+      ],
+      "classes": [
+        "ApiServer",
+        "EventRepository",
+        "AppConfig"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/app.py",
+        "calendar_app/config.py",
+        "calendar_app/domain/event.py",
+        "calendar_app/persistence/event_repository.py"
+      ],
+      "test_files": [
+        "tests/test_app_startup_persistence.py",
+        "tests/test_edit_delete_event.py",
+        "tests/test_event_repository_unit.py",
+        "tests/test_event_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-016",
+      "title": "In-app reminder for a starting event",
+      "kind": "functional",
+      "use_cases": [
+        "UC-12 Show in-app reminder"
+      ],
+      "classes": [
+        "CalendarPage",
+        "ReminderBanner",
+        "Occurrence"
+      ],
+      "code_files": [
+        "calendar_app/domain/occurrence.py",
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js",
+        "calendar_app/static/js/reminder_banner.js",
+        "calendar_app/static/styles.css"
+      ],
+      "test_files": [
+        "tests/test_calendar_views.py"
+      ]
+    },
+    {
+      "req_id": "REQ-017",
+      "title": "Run the app with Docker",
+      "kind": "functional",
+      "use_cases": [
+        "UC-13 Start the app"
+      ],
+      "classes": [
+        "ApiServer",
+        "EventRepository",
+        "AppConfig"
+      ],
+      "code_files": [
+        "calendar_app/__main__.py",
+        "calendar_app/api/api_server.py",
+        "calendar_app/app.py",
+        "calendar_app/config.py",
+        "calendar_app/persistence/event_repository.py"
+      ],
+      "test_files": [
+        "tests/test_api_server_unit.py",
+        "tests/test_app_startup_persistence.py"
+      ]
+    },
+    {
+      "req_id": "NFR-001",
+      "title": "Month view render time",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-04 View month calendar"
+      ],
+      "classes": [
+        "CalendarPage"
+      ],
+      "code_files": [
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/calendar_page.js"
+      ],
+      "test_files": []
+    },
+    {
+      "req_id": "NFR-002",
+      "title": "Search response time",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-10 Search events by title"
+      ],
+      "classes": [
+        "SearchPanel",
+        "EventRepository"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/persistence/event_repository.py",
+        "calendar_app/services/event_service.py",
+        "calendar_app/services/recurrence_service.py",
+        "calendar_app/static/js/search_panel.js"
+      ],
+      "test_files": []
+    },
+    {
+      "req_id": "NFR-003",
+      "title": "No data loss across restarts",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-02 Edit event",
+        "UC-03 Delete event",
+        "UC-13 Start the app"
+      ],
+      "classes": [
+        "EventRepository",
+        "AppConfig"
+      ],
+      "code_files": [
+        "calendar_app/config.py",
+        "calendar_app/persistence/event_repository.py"
+      ],
+      "test_files": [
+        "tests/test_app_startup_persistence.py",
+        "tests/test_event_repository_unit.py"
+      ]
+    },
+    {
+      "req_id": "NFR-004",
+      "title": "Event data stays on the device",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-13 Start the app"
+      ],
+      "classes": [
+        "ApiServer"
+      ],
+      "code_files": [
+        "calendar_app/api/api_server.py",
+        "calendar_app/static/js/event_form_dialog.js"
+      ],
+      "test_files": []
+    },
+    {
+      "req_id": "NFR-005",
+      "title": "Browser support",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-04 View month calendar",
+        "UC-05 View week calendar"
+      ],
+      "classes": [
+        "CalendarPage"
+      ],
+      "code_files": [
+        "calendar_app/static/index.html",
+        "calendar_app/static/js/calendar_page.js",
+        "calendar_app/static/js/main.js",
+        "calendar_app/static/styles.css"
+      ],
+      "test_files": []
+    },
+    {
+      "req_id": "NFR-006",
+      "title": "Local-only access",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-01 Create one-off event",
+        "UC-13 Start the app"
+      ],
+      "classes": [
+        "ApiServer",
+        "EventRepository",
+        "AppConfig"
+      ],
+      "code_files": [
+        "calendar_app/__main__.py",
+        "calendar_app/api/api_server.py",
+        "calendar_app/app.py",
+        "calendar_app/config.py",
+        "calendar_app/persistence/event_repository.py"
+      ],
+      "test_files": [
+        "tests/test_app_startup_persistence.py"
+      ]
+    }
+  ]
+}

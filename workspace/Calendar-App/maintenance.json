@@ -1,0 +1,325 @@
+{
+  "project": "Calendar-App",
+  "changes": [
+    {
+      "id": "CR-001",
+      "request": "Bug report (REQ-007, Week view): clicking \"Week\" shows an empty page, no grid at all.\nReproduction: open the app, click \"Week\". Expected: 7 day columns with hour rows and\nevent blocks. Actual: nothing is rendered.\nRoot cause: index.html gives <section id=\"week-view\"> the hidden attribute, styles.css\nhas [hidden] { display: none !important; }, and calendar_page.js _sync_view only sets\nstyle.display and never removes the hidden attribute (same for month-view).\nFix: _sync_view must toggle the hidden attribute (element.hidden = !isWeek).\nAdd a test that fails today and passes after the fix (e.g. a static check that\ncalendar_page.js toggles the hidden attribute of month-view and week-view, or a\nfrontend contract test). Keep the design unchanged unless needed.",
+      "created_at": "2026-11-26T14:50:41+00:00",
+      "status": "discarded",
+      "analysis": {
+        "summary": "The defect is in CalendarPage._sync_view: it changes only inline display styles while the view containers keep the HTML hidden attribute, which styles.css suppresses with display:none !important. The fix makes view switching toggle the hidden attribute for both month-view and week-view, and adds a regression test that checks this contract. No API, persistence, or class-structure changes are needed.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-006",
+            "description": "The system shall display a month view that shows a 7-column grid of all days of the selected month and shows the title of each event in every day cell the event covers. When Month is selected, the month view container shall be visible (hidden attribute removed) and the week view container hidden."
+          },
+          {
+            "action": "modify",
+            "id": "REQ-007",
+            "description": "The system shall display a week view with 7 day columns, hour rows from 00:00 to 23:00, and timed events drawn as blocks between their start and end time in the column of the event's day. When Week is selected, the week view container shall be visible (hidden attribute removed) and the month view container hidden."
+          }
+        ],
+        "design_changes": "No new use cases, classes, methods, API payloads, or database schema changes. UC-04 View month calendar and UC-05 View week calendar remain unchanged externally. CalendarPage._sync_view(isWeek) keeps its signature but now toggles the hidden attribute on #month-view and #week-view in addition to any existing display-style synchronization, so the active view is not suppressed by styles.css [hidden] { display: none !important; }. No diagram changes are required beyond annotating this implementation detail in CalendarPage._sync_view.",
+        "affected_classes": [
+          "CalendarPage"
+        ],
+        "code_files": [
+          {
+            "path": "calendar_app/static/js/calendar_page.js",
+            "reason": "CalendarPage._sync_view currently only sets style.display and never removes the hidden attribute from the selected view, so the active month/week container remains hidden by CSS.",
+            "instructions": "In CalendarPage._sync_view(isWeek), resolve the month and week view elements and set their hidden flags explicitly: when isWeek is true, set this.weekView.hidden = false and this.monthView.hidden = true; when isWeek is false, set this.monthView.hidden = false and this.weekView.hidden = true. Keep the existing style.display synchronization or make it consistent with the hidden flags. Ensure _sync_view is called on initial page load and on every Month/Week switch so the default month view is visible and the week view is hidden until selected."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "The existing acceptance tests cover REQ-006 and REQ-007 but do not catch the hidden-attribute visibility bug. A regression test is needed that fails today and passes after CalendarPage._sync_view toggles hidden.",
+            "instructions": "Add a test such as test_sync_view_toggles_hidden_attribute that reads calendar_app/static/js/calendar_page.js, locates the _sync_view function body (or applies a focused regex), and asserts it assigns hidden for both monthView and weekView with the expected polarity: week selected => weekView.hidden = false and monthView.hidden = true; month selected => monthView.hidden = false and weekView.hidden = true. The test must fail against the current source because no .hidden assignment exists. If a JS/DOM test harness is available, alternatively instantiate CalendarPage with stub monthView/weekView elements, call _sync_view(true) and _sync_view(false), and assert the hidden flags and visibility outcome."
+          }
+        ],
+        "risks": [
+          "If only style.display is kept in sync but a code path forgets to clear hidden on the active view, the [hidden] { display: none !important; } rule will still hide it and reproduce the empty page.",
+          "The initial page load must call _sync_view with the correct default (month) or both views may remain hidden depending on the markup.",
+          "Keeping both inline display styles and the hidden attribute can create conflicting states if they are updated inconsistently; they should be kept strictly synchronized or inline display should be removed for these containers.",
+          "Browser caching of the old calendar_page.js may leave users on the broken version until a hard refresh or cache-busting static asset strategy is used.",
+          "The static source-check test is somewhat brittle to refactoring of _sync_view; a DOM-level contract test is preferable if the project later adds a JS test runner.",
+          "No database migration, API payload, or backend compatibility risk is introduced by this change."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "design",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "code",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "tests",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "verify",
+          "status": "pending",
+          "detail": ""
+        }
+      ],
+      "new_req_ids": [],
+      "result": ""
+    },
+    {
+      "id": "CR-002",
+      "request": "Bug report (corrective, REQ-007 Week view): clicking \"Week\" shows an empty page.\nThis is a code defect only: REQ-006 and REQ-007 already describe the correct\nbehaviour, so do NOT change any requirement and do NOT change the design.\nRoot cause: index.html gives <section id=\"week-view\"> the hidden attribute, styles.css\nhas [hidden] { display: none !important; }, and CalendarPage._sync_view() in\ncalendar_page.js only sets style.display and never updates the hidden attribute.\nFix only calendar_page.js: in _sync_view() (it has no parameter, it uses\nthis.view_mode and this._el(...)), set monthView.hidden = !isMonth and\nweekView.hidden = isMonth. Add one regression test in tests/test_calendar_views.py\nthat fails today and passes after the fix.",
+      "created_at": "2026-11-26T14:53:42+00:00",
+      "status": "applied",
+      "analysis": {
+        "summary": "This is a purely corrective defect fix for REQ-007: index.html hides the week view with the hidden attribute, styles.css forces [hidden] { display: none !important; }, and CalendarPage._sync_view() only manipulates style.display, so switching to Week leaves the section hidden and the page appears empty. The fix is limited to setting the hidden property inside the existing _sync_view() method in calendar_page.js plus one regression test in tests/test_calendar_views.py; no requirement, use case, class or diagram changes.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-007",
+            "description": "No textual change. REQ-007 (\"The system shall display a week view with 7 day columns, hour rows from 00:00 to 23:00, and timed events drawn as blocks between their start and end time in the column of the event's day.\") already describes the correct behaviour and stays exactly as written; this entry only records that the reported empty week page is a code defect and is fixed in code, not by changing the requirement."
+          }
+        ],
+        "design_changes": "None. Use cases (UC-05 View week calendar), classes (CalendarPage), attributes (view_mode, month_view, week_view), methods (_sync_view(), which keeps its parameterless signature and continues to read this.view_mode and this._el(...)) and all diagrams remain unchanged. The change is an implementation detail inside the body of the already-designed CalendarPage._sync_view(): in addition to the existing style.display handling it must also keep the hidden attribute of the two view sections in sync with view_mode, so the CSS [hidden] { display: none !important; } rule no longer overrides the visible view. No new class, method, attribute, endpoint or payload is introduced.",
+        "affected_classes": [
+          "CalendarPage"
+        ],
+        "code_files": [
+          {
+            "path": "calendar_app/static/js/calendar_page.js",
+            "reason": "Root cause: CalendarPage._sync_view() toggles only style.display, so the hidden attribute placed on <section id=\"week-view\"> in index.html keeps the week view display:none via styles.css and the Week page renders empty (REQ-007).",
+            "instructions": "In calendar_page.js, inside the existing parameterless CalendarPage._sync_view() (it reads this.view_mode and resolves elements with this._el(...)), keep the current style.display logic and add hidden-attribute synchronisation right after it: compute `const isMonth = this.view_mode === 'month';` (reuse the value already derived from this.view_mode rather than recomputing differently), resolve monthView and weekView exactly as the method already does via this._el(...) for the month and week view sections, then set `monthView.hidden = !isMonth;` and `weekView.hidden = isMonth;`. Guard against a missing element only if the method already does so for the style.display lines (keep the same defensive style, do not add new helpers). Ensure _sync_view() is still invoked on initial render and on every view-mode switch/navigation so the attributes are correct on first paint, not only after a click. Do not touch index.html, styles.css, the API, or any other module."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "REQ-007 needs a regression test that fails on the current calendar_page.js (hidden attribute never updated) and passes once _sync_view() sets monthView.hidden = !isMonth and weekView.hidden = isMonth.",
+            "instructions": "Add exactly one new regression test for REQ-007 to tests/test_calendar_views.py (keep all existing tests untouched). Name it so the intent is clear, e.g. test_week_view_is_not_hidden_after_sync_view. Follow the file's existing style/helpers. Assert the defect precisely: after CalendarPage._sync_view() runs with view_mode 'week', the week view section has hidden === false (attribute absent) and the month view section has hidden === true; and with view_mode 'month' the inverse. Because there is no browser/DOM in the suite, assert on the observable contract in the served/static artefact(s) in the same way the other view tests in this file do, e.g. load calendar_app/static/js/calendar_page.js (and index.html/styles.css if the file already reads them) and verify the _sync_view() source (whitespace-normalised) assigns `hidden` on both the month and week view elements derived from the month/week flag (`.hidden = !isMonth` and `.hidden = isMonth` or an equivalent inverse assignment), and that the existing style.display handling is still present. This assertion must fail against the current file, which only sets style.display. Do not modify production files from the test and do not add a second test."
+          }
+        ],
+        "risks": [
+          "If the hidden attribute and style.display are set inconsistently (e.g. only one branch of _sync_view() updated), one view can remain invisible or both can show at once; the regression test must cover both month and week modes.",
+          "If _sync_view() is not called on initial page load, the initial paint could still show the hidden week section until the first click; verify the constructor/render path still calls it.",
+          "A defensive null check that differs from the existing style.display lines could throw if an element id is misspelled; keep the element lookups identical to the current code.",
+          "Inline style.display set to 'block' while hidden is true is harmless (CSS !important wins), but leaving stale inline display values plus hidden=false is required for the fix to be visible — do not remove the style.display lines.",
+          "No data or API impact: no SQLite schema change, no JSON payload change, no migration needed; existing stored events and all backend tests remain unaffected."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "done",
+          "detail": "requirements revision 4"
+        },
+        {
+          "name": "design",
+          "status": "done",
+          "detail": "design revision 10"
+        },
+        {
+          "name": "code",
+          "status": "done",
+          "detail": "1 code file(s)"
+        },
+        {
+          "name": "tests",
+          "status": "done",
+          "detail": "1 test file(s)"
+        },
+        {
+          "name": "verify",
+          "status": "done",
+          "detail": "tests: 223 passed; start check passed"
+        }
+      ],
+      "new_req_ids": [],
+      "result": "tests: 223 passed; start check passed"
+    },
+    {
+      "id": "CR-003",
+      "request": "Bug report (corrective, REQ-007 Week view layout): the week view is now visible but the\nwhole time grid is squeezed into the first narrow column and event blocks are a few\npixels wide. Code defect only: do NOT change requirements or design.\nRoot cause: calendar_page.js renders its own 8-column grid (div.week-grid with\ngrid-template-columns set inline) and appends it into #week-body, but styles.css also\ndeclares .week-body as an 8-column grid, so the whole JS grid lands in the first cell.\nFix only styles.css: make .week-body a normal block container (display: block, keep\noverflow-y: auto and max-height) so the inline grid of .week-grid controls the layout.\nAdd one regression test in tests/test_calendar_views.py that fails today and passes\nafter the fix (e.g. the .week-body rule in styles.css must not use display: grid).",
+      "created_at": "2026-11-26T15:00:17+00:00",
+      "status": "applied",
+      "analysis": {
+        "summary": "This is a purely corrective, code-only fix for REQ-007: styles.css declares .week-body as an 8-column grid, so the 8-column div.week-grid that calendar_page.js injects (with its own inline grid-template-columns) is squeezed into the first cell of that outer grid. The fix makes .week-body a plain block scroll container so the inline grid inside .week-grid controls the layout, and one regression test is added to tests/test_calendar_views.py. No requirement, use case, class, method, endpoint or diagram changes are needed.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-007",
+            "description": "REQ-007 (Week view) is intentionally left unchanged: it already states that the system shall display a week view with 7 day columns, hour rows from 00:00 to 23:00 and timed event blocks in the event's day column. The reported defect (whole grid squeezed into the first narrow column, event blocks a few pixels wide) is a CSS layout bug in styles.css, not a requirement gap, so no requirement text is added, edited or removed by this change request."
+          }
+        ],
+        "design_changes": "None. No use case (UC-05 View week calendar), class, attribute, method (including CalendarPage._sync_view()), API endpoint, payload or diagram changes. CalendarPage, Occurrence and the other classes keep their documented responsibilities and behaviour; calendar_page.js already builds the correct 8-column div.week-grid with inline grid-template-columns. Only the presentation rule for .week-body in calendar_app/static/styles.css changes from an 8-column grid container to display: block (keeping overflow-y: auto and max-height so the week stays vertically scrollable), letting the inner .week-grid own the column layout. The only other artefact touched is one regression test in tests/test_calendar_views.py.",
+        "affected_classes": [
+          "CalendarPage"
+        ],
+        "code_files": [
+          {
+            "path": "calendar_app/static/styles.css",
+            "reason": "The .week-body rule is declared as an 8-column grid, which duplicates the grid of div.week-grid rendered by calendar_page.js and traps the whole JS grid in the first column (REQ-007).",
+            "instructions": "In the .week-body rule remove display: grid and grid-template-columns (the 8-column declaration). Set display: block, and keep the existing overflow-y: auto and max-height values so the week view still scrolls vertically. Do not change .week-grid, .week-day-column, .hour-row, .week-event or any month-view, dialog, search or reminder rule. Verify no other selector depends on .week-body being a grid container before committing."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "REQ-007 needs a regression guard that fails on today's stylesheet (where .week-body is a grid) and passes after the fix, so the week grid can never again be nested inside an outer grid.",
+            "instructions": "Add one acceptance/regression test, e.g. test_week_body_is_not_a_grid_container, that reads calendar_app/static/styles.css, extracts the .week-body rule block, asserts it contains display: block (or at least does not contain display: grid / display:grid) and asserts it does not declare grid-template-columns, while still containing overflow-y: auto and a max-height. Parse the rule by locating the '.week-body {' selector up to its closing brace so unrelated grid rules elsewhere in the file do not affect the assertion. Keep the existing week-view tests untouched."
+          }
+        ],
+        "risks": [
+          "If another stylesheet rule or inline style relies on .week-body being a grid container (e.g. a day-header row placed as a sibling of .week-grid inside #week-body), it will start stacking vertically after the change; verify the markup in index.html and calendar_page.js.",
+          "Losing max-height or overflow-y: auto while editing the rule would remove the vertical scroll of the week view and let 24 hour rows overflow the page.",
+          "Changing .week-body could visually shift the month view or dialog/search/reminder layouts if selectors are over-broad (e.g. shared .week-* prefixes); scope the edit strictly to the .week-body rule.",
+          "The new regression test string-matches CSS and can become brittle or give false confidence if the stylesheet is later reorganised or minified; keep it tolerant of whitespace/formatting variations.",
+          "No data-migration, API-compatibility or persistence risk: no backend, schema, JSON payload or JS behaviour changes, and all existing events remain readable."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "done",
+          "detail": "requirements revision 5"
+        },
+        {
+          "name": "design",
+          "status": "done",
+          "detail": "design revision 11"
+        },
+        {
+          "name": "code",
+          "status": "done",
+          "detail": "1 code file(s)"
+        },
+        {
+          "name": "tests",
+          "status": "done",
+          "detail": "1 test file(s)"
+        },
+        {
+          "name": "verify",
+          "status": "done",
+          "detail": "tests: 226 passed; start check passed"
+        }
+      ],
+      "new_req_ids": [],
+      "result": "tests: 226 passed; start check passed"
+    }
+  ],
+  "drift": [
+    {
+      "id": "D-01",
+      "kind": "extra_in_code",
+      "element": "attribute",
+      "class_name": "ApiServer",
+      "member": "app",
+      "file": "calendar_app/api/api_server.py",
+      "detail": "",
+      "label": "attribute ApiServer.app is in the code but not in the class diagram",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-02",
+      "kind": "extra_in_code",
+      "element": "attribute",
+      "class_name": "ApiServer",
+      "member": "event_service",
+      "file": "calendar_app/api/api_server.py",
+      "detail": "",
+      "label": "attribute ApiServer.event_service is in the code but not in the class diagram",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-03",
+      "kind": "extra_in_code",
+      "element": "attribute",
+      "class_name": "ApiServer",
+      "member": "static_folder",
+      "file": "calendar_app/api/api_server.py",
+      "detail": "",
+      "label": "attribute ApiServer.static_folder is in the code but not in the class diagram",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-04",
+      "kind": "extra_in_code",
+      "element": "attribute",
+      "class_name": "EventService",
+      "member": "recurrence_service",
+      "file": "calendar_app/services/event_service.py",
+      "detail": "",
+      "label": "attribute EventService.recurrence_service is in the code but not in the class diagram",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-05",
+      "kind": "extra_in_code",
+      "element": "attribute",
+      "class_name": "EventService",
+      "member": "repository",
+      "file": "calendar_app/services/event_service.py",
+      "detail": "",
+      "label": "attribute EventService.repository is in the code but not in the class diagram",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-06",
+      "kind": "missing_in_code",
+      "element": "method",
+      "class_name": "Event",
+      "member": "init",
+      "file": "calendar_app/domain/event.py",
+      "detail": "",
+      "label": "method Event.init is in the class diagram but not in the code",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-07",
+      "kind": "missing_in_code",
+      "element": "method",
+      "class_name": "NotFoundError",
+      "member": "init",
+      "file": "calendar_app/domain/errors.py",
+      "detail": "",
+      "label": "method NotFoundError.init is in the class diagram but not in the code",
+      "resolution": "ignore"
+    },
+    {
+      "id": "D-08",
+      "kind": "missing_in_code",
+      "element": "method",
+      "class_name": "ValidationError",
+      "member": "init",
+      "file": "calendar_app/domain/errors.py",
+      "detail": "",
+      "label": "method ValidationError.init is in the class diagram but not in the code",
+      "resolution": "open"
+    },
+    {
+      "id": "D-09",
+      "kind": "missing_in_code",
+      "element": "method",
+      "class_name": "AppConfig",
+      "member": "from_env",
+      "file": "calendar_app/config.py",
+      "detail": "",
+      "label": "method AppConfig.from_env is in the class diagram but not in the code",
+      "resolution": "open"
+    }
+  ],
+  "drift_checked_at": "2026-11-26T15:03:22+00:00",
+  "drift_fingerprint": "1bda8cfd1169fa05f94978fe0c4a754ec158e95ad2e80dfe3016fe8ae61a15d9",
+  "updated_at": "2026-11-26T15:03:22+00:00"
+}

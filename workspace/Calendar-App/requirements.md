@@ -1,6 +1,6 @@
 # Requirements: Calendar-App
 
-_Revision 3 · updated 2026-11-25T20:06:24+00:00 · source: edit_
+_Revision 5 · updated 2026-11-26T15:01:28+00:00 · source: agent_
 
 <!-- Edit freely, but keep the structure: section headings, '### ID: Title' lines and the '- **Field:** value' lines. To add a requirement use '### NEW: Title'. Every requirement needs at least one 'N. **Given** ... **When** ... **Then** ...' line. -->
 
@@ -95,6 +95,7 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 **Acceptance criteria**
 
 1. **Given** an event exists on 2025-03-10 from 10:00 to 11:30 **When** the Calendar Owner opens the week view for the week of Monday 2025-03-10 to Sunday 2025-03-16 **Then** the event's block is drawn in the column of 2025-03-10, starting at the 10:00 row and ending at the 11:30 row
+2. **Given** an event exists on 2025-03-10 from 10:00 to 11:30 and the week view for 2025-03-10 to 2025-03-16 is open **When** the rendered widths of the week grid and of the event block are measured in the browser **Then** the week grid spans at least 90% of the week view container width and the event block is at least 10% of the week grid width and at least 40 pixels wide
 
 ### REQ-008: Navigate between periods
 
@@ -289,6 +290,8 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 - The local REST API has no authentication or user accounts, because only the Calendar Owner on the same machine can reach it (see NFR-006). _(source: inferred; related: NFR-004, NFR-006)_
 - Because there is only one local user, the backend handles requests sequentially without multi-user locking or concurrency control; simultaneous use from several browsers is not supported. _(source: inferred; related: REQ-015, NFR-003)_
 - Browsers other than the current stable Google Chrome are not supported or tested in the first version. _(source: inferred; related: NFR-005)_
+- CR-002 is a client-side code defect only and changes no requirement: the month and week sections in index.html are toggled by the HTML hidden attribute (styles.css enforces [hidden] { display: none !important; }), so CalendarPage._sync_view() in calendar_page.js must set monthView.hidden = !isMonth and weekView.hidden = isMonth in addition to the existing style.display handling; the fix is guarded by a regression test in tests/test_calendar_views.py that fails before and passes after the change. _(source: inferred; related: REQ-006, REQ-007)_
+- CR-003 is a CSS layout defect only and changes no requirement: calendar_page.js renders its own 8-column div.week-grid with an inline grid-template-columns and appends it into #week-body, while styles.css also declares .week-body as an 8-column grid, which squeezes the whole JS grid into the first cell; the fix is limited to styles.css, where .week-body must become a normal block container (display: block, keeping overflow-y: auto and max-height) so the inline grid of .week-grid controls the layout. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. by asserting that the .week-body rule in styles.css does not use display: grid. _(source: inferred; related: REQ-007)_
 
 ## Out of Scope
 

@@ -84,6 +84,7 @@ classDiagram
     +int count
     +validate(start: datetime) None
     +to_dict() dict
+    +from_dict(data: dict) RecurrenceRule
   }
   class Occurrence {
     +int event_id
@@ -95,6 +96,7 @@ classDiagram
     +bool is_recurring
     +str description
     +RecurrenceRule recurrence
+    +date occurrence_date
     +to_dict() dict
   }
   class EventException {
@@ -103,10 +105,17 @@ classDiagram
     +date occurrence_date
     +bool cancelled
     +dict override_data
+    +to_dict() dict
   }
   class NotFoundError {
     +str message
     +init(message: str) None
+    +to_dict() dict
+  }
+  class ValidationError {
+    +str message
+    +init(message: str) None
+    +to_dict() dict
   }
   class EventRepository {
     +str db_path
@@ -120,24 +129,35 @@ classDiagram
     +save_exception(exception: EventException) None
     +find_exceptions_for(event_ids: list~int~) dict
   }
+  class AppConfig {
+    +str db_path
+    +str host
+    +int port
+    +from_env() AppConfig
+  }
   CalendarPage "1" --> "1" EventFormDialog : opens
   CalendarPage "1" --> "1" SearchPanel : embeds
   CalendarPage "1" --> "1" ReminderBanner : polls with check_due
   CalendarPage "1" --> "1" ApiServer : calls over HTTP JSON
   ApiServer "1" --> "1" EventService : delegates
+  ApiServer "1" ..> "1" AppConfig : reads host port and db path
   EventService "1" --> "1" RecurrenceService : expands series
   EventService "1" --> "1" EventRepository : persists
   EventService "1" ..> "0..*" Event : creates loads and validates
   EventService "1" ..> "0..*" EventException : builds for single scope
   EventService "1" ..> "1" NotFoundError : raises
+  EventService "1" ..> "1" ValidationError : raises
   ApiServer "1" ..> "1" NotFoundError : maps to 404 JSON
+  ApiServer "1" ..> "1" ValidationError : maps to 400 JSON
   RecurrenceService "1" ..> "0..*" Event : reads series
   RecurrenceService "1" ..> "0..*" Occurrence : produces
   RecurrenceService "1" --> "0..*" EventException : applies
   Occurrence "0..*" --> "1" RecurrenceRule : carries
+  Occurrence "0..*" --> "1" Event : derived from
   Event "1" *-- "0..1" RecurrenceRule : has
   Event "1" *-- "0..*" EventException : has
-  Occurrence "0..*" --> "1" Event : derived from
+  Event "1" ..> "1" ValidationError : raises
+  RecurrenceRule "1" ..> "1" ValidationError : raises
   note for EventFormDialog "open_edit(event) receives the event JSON already fetched by CalendarPage and fills the form for editing or for the detail view."
   note for ReminderBanner "check_due compares the received occurrences with notified_keys keyed by event_id and occurrence_date, calls mark_notified for each new due key and calls show once per occurrence."
   note for NotFoundError "Raised by EventService.get_event, update_event and delete_event when EventRepository.find_by_id returns None; ApiServer.handle_error maps it to HTTP 404 with a JSON error body."
@@ -146,3 +166,4 @@ classDiagram
   note for Occurrence "to_dict serialises the fields including description and recurrence for the detail view."
   note for ApiServer "put_event and delete_event take scope and occurrence_date so a single occurrence can be overridden or cancelled while the series stays unchanged. handle_error maps NotFoundError to 404 and ValidationError to 400 JSON responses."
   note for EventRepository "find_in_range returns plain events whose span overlaps the range and all weekly series whose window starts on or before range_end and whose until_date is unset or ends on or after range_start; find_exceptions_for(event_ids) returns one map of event id to exception list in a single query; delete(event_id) removes the event row and all rows in event_exceptions for that event id in the same transaction, which the schema also enforces with ON DELETE CASCADE."
+  note for CalendarPage "CR-003 is presentation only: calendar_page.js already builds the 8-column div.week-grid with an inline grid-template-columns, so the .week-body rule in static/styles.css must stay display: block with overflow-y: auto and max-height and must not use display: grid; _sync_view() keeps toggling the hidden attribute of the month and week sections."

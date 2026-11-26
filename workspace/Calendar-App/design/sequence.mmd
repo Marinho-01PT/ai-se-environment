@@ -86,6 +86,15 @@ sequenceDiagram
   S-->>API: list of Occurrence
   API-->>UI: JSON occurrences
   UI-->>Owner: draw the 7 column month grid with event titles in every covered day cell
+  Note over Owner,NF: UC-05 View week calendar - REQ-007 REQ-011
+  Owner->>UI: open week view for the selected week
+  UI->>API: get_events(week_start, week_end)
+  API->>S: list_occurrences(week_start, week_end)
+  S->>R: find_in_range(week_start, week_end)
+  R-->>S: overlapping plain events plus intersecting recurring series
+  S-->>API: list of Occurrence
+  API-->>UI: JSON occurrences
+  UI-->>Owner: draw 7 day columns with hour rows from 00:00 to 23:00 and event blocks as div.week-grid inside a block styled week body
   Note over Owner,NF: UC-11 Show event details - REQ-014
   Owner->>UI: select an event in the month or week view
   UI->>API: get_event(event_id)

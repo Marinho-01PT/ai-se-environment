@@ -290,9 +290,9 @@
     },
     {
       "path": "tests/test_calendar_views.py",
-      "status": "generated",
-      "sha256": "2ec20351b13f3442435f43de9db6a29d6270f8f9d67b75be1296ed7a8f3f7438",
-      "updated_at": "2026-11-26T12:02:34+00:00"
+      "status": "edited",
+      "sha256": "594ec48fa8bf6ac585dc843af0e7b537244fe086ff5f664114ad68569a540f92",
+      "updated_at": "2026-11-26T15:03:19+00:00"
     },
     {
       "path": "tests/test_recurring_events.py",
@@ -344,16 +344,16 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-26T13:58:48+00:00",
-    "passed": 222,
+    "at": "2026-11-26T15:03:21+00:00",
+    "passed": 226,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "duration": 2.16,
+    "duration": 1.96,
     "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "e3d2a674aa91b2dd1a61c8eba95941f86d7c2f09cdd4e037460ef089a426f600",
-    "output": "........................................................................ [ 32%]\n........................................................................ [ 64%]\n........................................................................ [ 97%]\n......                                                                   [100%]\n222 passed in 1.78s\n",
+    "fingerprint": "0968d9b87f73a2de08850ae2acc792e895506bc1df1bd506d0cd822924abc723",
+    "output": "........................................................................ [ 31%]\n........................................................................ [ 63%]\n........................................................................ [ 95%]\n..........                                                               [100%]\n226 passed in 1.75s\n",
     "cases": [
       {
         "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_empty_title_returns_400_and_required_message",
@@ -748,9 +748,33 @@
         "details": ""
       },
       {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_month_range_excludes_events_outside_the_requested_month",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_month_range_excludes_events_outside_the_requested_month",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
         "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_week_range_returns_timed_event_with_start_end_and_day",
         "file": "workspace/tests/test_calendar_views.py",
         "name": "test_week_range_returns_timed_event_with_start_end_and_day",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_week_view_is_not_hidden_after_sync_view",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_week_view_is_not_hidden_after_sync_view",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_week_body_is_not_a_grid_container",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_week_body_is_not_a_grid_container",
         "outcome": "passed",
         "message": "",
         "details": ""
@@ -767,6 +791,14 @@
         "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_changing_week_range_navigates_to_previous_and_next_week",
         "file": "workspace/tests/test_calendar_views.py",
         "name": "test_changing_week_range_navigates_to_previous_and_next_week",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_current_month_and_week_ranges_are_queryable",
+        "file": "workspace/tests/test_calendar_views.py",
+        "name": "test_current_month_and_week_ranges_are_queryable",
         "outcome": "passed",
         "message": "",
         "details": ""
@@ -2132,7 +2164,7 @@
         "details": ""
       }
     ],
-    "label": "manual"
+    "label": "CR-003"
   },
   "history": [
     {
@@ -2169,6 +2201,16 @@
       "at": "2026-11-26T13:20:48+00:00",
       "label": "fix round 3",
       "summary": "220 passed, 2 failed"
+    },
+    {
+      "at": "2026-11-26T13:58:48+00:00",
+      "label": "manual",
+      "summary": "222 passed"
+    },
+    {
+      "at": "2026-11-26T14:56:52+00:00",
+      "label": "CR-002",
+      "summary": "223 passed"
     }
   ],
   "fix_rounds": [
@@ -2305,5 +2347,5 @@
       "after": "220 passed, 2 failed"
     }
   ],
-  "updated_at": "2026-11-26T13:58:48+00:00"
+  "updated_at": "2026-11-26T15:03:21+00:00"
 }

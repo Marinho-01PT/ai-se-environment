@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 7,
-  "updated_at": "2026-11-25T20:36:05+00:00",
+  "revision": 11,
+  "updated_at": "2026-11-26T15:01:54+00:00",
   "source": "agent",
-  "requirements_revision": 3,
-  "summary": "Revision 8 keeps the small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, which delegates to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into occurrences and applies EventException records, while EventRepository is the only class touching the local SQLite file. The feedback is applied: a NotFoundError plus a 404 JSON handler covers missing events, CalendarPage.poll_reminders feeds due occurrences to ReminderBanner which de-duplicates by notified_keys, and EventFormDialog.open_edit now receives the already-fetched event JSON.",
+  "requirements_revision": 5,
+  "summary": "Revision 10 keeps the same small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, controlled by AppConfig and delegating to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into Occurrence read models and applies EventException records, while EventRepository is the only class touching the local SQLite file. CR-003 is a CSS-only layout defect fix with no design impact: REQ-007 already describes the correct week view, so no use case, class, attribute, method, endpoint or diagram changes; only the .week-body rule in calendar_app/static/styles.css must become display: block (keeping overflow-y: auto and max-height) so the 8-column div.week-grid built by CalendarPage owns the column layout, guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the fix.",
   "use_cases": [
     {
       "id": "UC-01",
@@ -165,7 +165,7 @@
   "classes": [
     {
       "name": "CalendarPage",
-      "responsibility": "Browser frontend controller that renders the month and week grids, handles period navigation and event selection, loads details through the REST API, renders occurrences, starts the reminder timer and polls due occurrences via poll_reminders.",
+      "responsibility": "Browser frontend controller that renders the month and week grids, keeps the two view sections in sync with view_mode through _sync_view() (including their hidden attribute), handles period navigation and event selection, loads details through the REST API, renders occurrences, starts the reminder timer and polls due occurrences via poll_reminders.",
       "req_ids": [
         "REQ-006",
         "REQ-007",
@@ -305,10 +305,33 @@
         "NFR-003",
         "NFR-006"
       ]
+    },
+    {
+      "name": "AppConfig",
+      "responsibility": "Plain mapping of the resolved runtime settings (database path, bind host and port) read from environment variables by the API server.",
+      "req_ids": [
+        "NFR-003",
+        "NFR-006",
+        "REQ-015",
+        "REQ-017"
+      ]
+    },
+    {
+      "name": "ValidationError",
+      "responsibility": "Exception raised when user input fails a validation rule, mapped by ApiServer to an HTTP 400 JSON error body with the rule's message.",
+      "req_ids": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-010",
+        "REQ-014"
+      ]
     }
   ],
   "edited": [
     "class",
-    "sequence"
+    "sequence",
+    "deployment"
   ]
 }

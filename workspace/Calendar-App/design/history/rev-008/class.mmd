@@ -1,0 +1,157 @@
+classDiagram
+  class CalendarPage {
+    +str view_mode
+    +date anchor_date
+    +int reminder_timer_id
+    +load_month(year: int, month: int) None
+    +load_week(anchor: date) None
+    +navigate(direction: str) None
+    +go_to_today() None
+    +select_event(event_id: int, occurrence_date: date) None
+    +render_occurrences(occurrences: list~Occurrence~) None
+    +show_details(event: dict) None
+    +start_reminders(interval_ms: int) None
+    +poll_reminders() None
+  }
+  class EventFormDialog {
+    +bool is_open
+    +int editing_id
+    +str scope_choice
+    +date occurrence_date
+    +open_create(default_date: date) None
+    +open_edit(event: dict) None
+    +submit(data: dict) None
+    +show_errors(messages: list~str~) None
+    +confirm_delete() bool
+    +ask_scope() str
+  }
+  class SearchPanel {
+    +str query
+    +search(query: str) None
+    +render_results(events: list~Event~) None
+  }
+  class ReminderBanner {
+    +str message
+    +set notified_keys
+    +check_due(occurrences: list~Occurrence~) None
+    +mark_notified(key: tuple) None
+    +show(title: str) None
+  }
+  class ApiServer {
+    +str host
+    +int port
+    +start() None
+    +get_events(range_start: date, range_end: date) list~Occurrence~
+    +get_event(event_id: int) dict
+    +post_event(data: dict) dict
+    +put_event(event_id: int, data: dict, scope: str, occurrence_date: date) dict
+    +delete_event(event_id: int, scope: str, occurrence_date: date) None
+    +get_search(query: str) list~Event~
+    +handle_error(error: Exception) dict
+  }
+  class EventService {
+    +create_event(data: dict) Event
+    +update_event(event_id: int, data: dict, scope: str, occurrence_date: date) Event
+    +delete_event(event_id: int, scope: str, occurrence_date: date) None
+    +get_event(event_id: int) Event
+    +list_occurrences(range_start: date, range_end: date) list~Occurrence~
+    +search_events(query: str) list~Event~
+    +validate(data: dict) None
+  }
+  class RecurrenceService {
+    +expand(event: Event, range_start: date, range_end: date) list~Occurrence~
+    +apply_exceptions(occurrences: list~Occurrence~, exceptions: list~EventException~) list~Occurrence~
+  }
+  class Event {
+    +int id
+    +str title
+    +datetime start
+    +datetime end
+    +bool all_day
+    +str description
+    +datetime created_at
+    +RecurrenceRule recurrence
+    +init(data: dict) None
+    +apply_changes(data: dict) None
+    +validate() None
+    +is_recurring() bool
+    +to_dict() dict
+  }
+  class RecurrenceRule {
+    +str frequency
+    +int weekday
+    +date until_date
+    +int count
+    +validate(start: datetime) None
+    +to_dict() dict
+    +from_dict(data: Mapping[str, Any] | None) RecurrenceRule | None
+  }
+  class Occurrence {
+    +int event_id
+    +str title
+    +date date
+    +datetime start
+    +datetime end
+    +bool all_day
+    +bool is_recurring
+    +str description
+    +RecurrenceRule recurrence
+    +to_dict() dict
+    +occurrence_date
+  }
+  class EventException {
+    +int id
+    +int event_id
+    +date occurrence_date
+    +bool cancelled
+    +dict override_data
+    +to_dict() dict~str, Any~
+  }
+  class NotFoundError {
+    +str message
+    +init(message: str) None
+    +to_dict() dict
+  }
+  class EventRepository {
+    +str db_path
+    +init_schema() None
+    +save(event: Event) Event
+    +update(event: Event) Event
+    +delete(event_id: int) None
+    +find_by_id(event_id: int) Event
+    +find_in_range(range_start: date, range_end: date) list~Event~
+    +search_by_title(query: str) list~Event~
+    +save_exception(exception: EventException) None
+    +find_exceptions_for(event_ids: list~int~) dict
+  }
+  CalendarPage "1" --> "1" EventFormDialog : opens
+  CalendarPage "1" --> "1" SearchPanel : embeds
+  CalendarPage "1" --> "1" ReminderBanner : polls with check_due
+  CalendarPage "1" --> "1" ApiServer : calls over HTTP JSON
+  ApiServer "1" --> "1" EventService : delegates
+  EventService "1" --> "1" RecurrenceService : expands series
+  EventService "1" --> "1" EventRepository : persists
+  EventService "1" ..> "0..*" Event : creates loads and validates
+  EventService "1" ..> "0..*" EventException : builds for single scope
+  EventService "1" ..> "1" NotFoundError : raises
+  ApiServer "1" ..> "1" NotFoundError : maps to 404 JSON
+  RecurrenceService "1" ..> "0..*" Event : reads series
+  RecurrenceService "1" ..> "0..*" Occurrence : produces
+  RecurrenceService "1" --> "0..*" EventException : applies
+  Occurrence "0..*" --> "1" RecurrenceRule : carries
+  Event "1" *-- "0..1" RecurrenceRule : has
+  Event "1" *-- "0..*" EventException : has
+  Occurrence "0..*" --> "1" Event : derived from
+  note for EventFormDialog "open_edit(event) receives the event JSON already fetched by CalendarPage and fills the form for editing or for the detail view."
+  note for ReminderBanner "check_due compares the received occurrences with notified_keys keyed by event_id and occurrence_date, calls mark_notified for each new due key and calls show once per occurrence."
+  note for NotFoundError "Raised by EventService.get_event, update_event and delete_event when EventRepository.find_by_id returns None; ApiServer.handle_error maps it to HTTP 404 with a JSON error body."
+  note for Event "init(data) builds the entity from the request payload and apply_changes(data) overwrites the editable fields of an event loaded with find_by_id. validate(): when a recurrence rule is present it first sets recurrence.weekday = start.weekday() so the rule is anchored on the start weekday and then calls recurrence.validate(start); when all_day is true start is normalised to 00:00 of the chosen date and end to 00:00 of the following date, the end-after-start check uses these normalised values and the End must be after start error is raised only when all_day is false."
+  note for RecurrenceRule "validate(start): a weekly rule is valid when exactly one of until_date and count is set and until_date is not before start. Raises ValidationError with the message Recurrence needs an end date or a count when frequency is not weekly, when neither until_date nor count is set, when both are set or when count is below 1, and raises Recurrence end date must not be before the start date when until_date is before start."
+  note for Occurrence "to_dict serialises the fields including description and recurrence for the detail view."
+  note for ApiServer "put_event and delete_event take scope and occurrence_date so a single occurrence can be overridden or cancelled while the series stays unchanged. handle_error maps NotFoundError to 404 and ValidationError to 400 JSON responses."
+  note for EventRepository "find_in_range returns plain events whose span overlaps the range and all weekly series whose window starts on or before range_end and whose until_date is unset or ends on or after range_start; find_exceptions_for(event_ids) returns one map of event id to exception list in a single query; delete(event_id) removes the event row and all rows in event_exceptions for that event id in the same transaction, which the schema also enforces with ON DELETE CASCADE."
+  class AppConfig {
+  }
+  class ValidationError {
+    +to_dict()
+  }

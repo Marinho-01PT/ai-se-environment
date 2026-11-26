@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "project": "To-Do-App",
+  "revision": 2,
+  "updated_at": "2026-11-26T18:48:55+00:00",
+  "source": "agent",
+  "requirements_revision": 1,
+  "summary": "A small layered Python CLI: an argparse-based Cli (presentation layer) parses argv, renders results and exit codes, and delegates every command to a TaskService that holds all command logic and validation. The TaskService works on Task entities and delegates all persistence to a JsonTaskRepository, which reads and atomically writes one JSON document {\"next_id\": int, \"tasks\": [...]} whose path comes from TODO_FILE or defaults to ~/.todo.json; the repository owns the private monotonic id counter so ids are never reused. Missing files load as an empty list, corrupt files raise StorageError without being touched, and all failures are TodoError subclasses so each path ends in a clear message and exit code 1. Everything uses only the Python standard library and runs entirely on the local machine.",
+  "use_cases": [
+    {
+      "id": "UC-01",
+      "name": "Add task",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-001",
+        "REQ-011",
+        "REQ-014",
+        "REQ-017",
+        "REQ-018"
+      ]
+    },
+    {
+      "id": "UC-02",
+      "name": "List tasks",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-019",
+        "REQ-020",
+        "NFR-001"
+      ]
+    },
+    {
+      "id": "UC-03",
+      "name": "Mark task done",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-005",
+        "REQ-010",
+        "REQ-012",
+        "REQ-014"
+      ]
+    },
+    {
+      "id": "UC-04",
+      "name": "Mark task open again",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-006",
+        "REQ-010",
+        "REQ-012",
+        "REQ-014"
+      ]
+    },
+    {
+      "id": "UC-05",
+      "name": "Edit task title",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-007",
+        "REQ-010",
+        "REQ-011",
+        "REQ-012",
+        "REQ-014"
+      ]
+    },
+    {
+      "id": "UC-06",
+      "name": "Delete task with confirmation",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-008",
+        "REQ-009",
+        "REQ-010",
+        "REQ-012",
+        "REQ-014"
+      ]
+    },
+    {
+      "id": "UC-07",
+      "name": "Load and persist task file",
+      "actors": [
+        "User"
+      ],
+      "req_ids": [
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-018",
+        "NFR-003"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "name": "Cli",
+      "responsibility": "Parses command-line arguments with an argparse parser that turns argument failures into ValidationError, parses task ids as integers, dispatches the requested command to the TaskService and renders results or error messages with the proper exit code.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-008",
+        "REQ-009",
+        "REQ-012",
+        "REQ-019",
+        "REQ-020",
+        "NFR-002"
+      ]
+    },
+    {
+      "name": "_ArgumentParser",
+      "responsibility": "Private argparse.ArgumentParser subclass whose error(message) raises ValidationError so every argument-parsing failure is reported uniformly with exit code 1.",
+      "req_ids": [
+        "REQ-012",
+        "REQ-009"
+      ]
+    },
+    {
+      "name": "TaskService",
+      "responsibility": "Implements every task command (create, list, done, undo, edit, delete) by validating input, enforcing id and confirmation rules, obtaining new ids from the repository and coordinating reads and writes through it.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "REQ-014",
+        "REQ-017",
+        "REQ-018",
+        "NFR-001"
+      ]
+    },
+    {
+      "name": "Task",
+      "responsibility": "Represents a single task with id, title, done flag and ISO 8601 UTC creation timestamp, validating the title in its constructor and filtering itself by done flag.",
+      "req_ids": [
+        "REQ-011",
+        "REQ-017",
+        "REQ-020"
+      ]
+    },
+    {
+      "name": "JsonTaskRepository",
+      "responsibility": "Resolves the task file path from TODO_FILE or ~/.todo.json, loads tasks as an empty list when the file is missing, rejects corrupt JSON, allocates monotonically increasing ids from a persisted counter and saves the whole document atomically.",
+      "req_ids": [
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "REQ-018",
+        "NFR-001",
+        "NFR-003"
+      ]
+    },
+    {
+      "name": "TodoError",
+      "responsibility": "Base domain error carrying a message and the exit code used when the CLI reports a failed command.",
+      "req_ids": [
+        "REQ-010",
+        "REQ-016"
+      ]
+    },
+    {
+      "name": "ValidationError",
+      "responsibility": "Signals an invalid user argument, such as a blank, whitespace-only or over-long title, a non-numeric id or a delete without the --yes flag.",
+      "req_ids": [
+        "REQ-009",
+        "REQ-011",
+        "REQ-012"
+      ]
+    },
+    {
+      "name": "TaskNotFoundError",
+      "responsibility": "Signals that a command addressed a task id that does not exist, naming that id in the error message.",
+      "req_ids": [
+        "REQ-010"
+      ]
+    },
+    {
+      "name": "StorageError",
+      "responsibility": "Signals that the task file could not be read because it is not valid JSON in the expected task format, without modifying it.",
+      "req_ids": [
+        "REQ-016",
+        "NFR-003"
+      ]
+    }
+  ],
+  "edited": [
+    "class",
+    "sequence",
+    "deployment"
+  ]
+}

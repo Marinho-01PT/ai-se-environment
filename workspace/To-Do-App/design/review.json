@@ -1,0 +1,144 @@
+{
+  "design_revision": 3,
+  "created_at": "2026-11-26T18:51:12+00:00",
+  "assessment": "The layering (Cli -> TaskService -> JsonTaskRepository -> Task) is sound, requirements are mapped thoroughly, and the error hierarchy and atomic-write story are appropriate for a single-user stdlib CLI. The main risks are in the persistence contract: the new id and the created timestamp are carried implicitly, so a generator following the signatures literally could reissue deleted ids or reset timestamps, and neither the corrupt-file path (REQ-016) nor the write-failure path is shown in any sequence. Small cleanups (filter typing, Cli state, serialization ownership) would tighten the model further.",
+  "suggestions": [
+    {
+      "id": "S-01",
+      "source": "review",
+      "category": "consistency",
+      "severity": "high",
+      "title": "Make the persisted id counter explicit in load() and save()",
+      "rationale": "The document is {\"next_id\": int, \"tasks\": [...]} and only allocate_id() mutates _next_id in memory, yet the class diagram declares save(tasks: list[Task]) and no sequence or attribute shows that save() writes the counter or that load() restores it. An implementation following the signature literally would drop next_id and reissue the id of a deleted task, violating REQ-018; the assumptions also say ids are tracked without a separate counter field, so the deviation must be deliberate and documented.",
+      "proposed_change": "Change JsonTaskRepository.save to `save(tasks: list[Task], next_id: int) -> None` (or introduce a small TaskDocument holding `tasks` and `next_id` that load() returns and save() takes), have load() set _next_id from the stored document (fallback max(task.id)+1 when absent), and in TaskService.create_task call load(), then allocate_id(), then save(tasks, next_id) as one flow. State in the summary/deployment that the persisted next_id intentionally replaces the 'no separate counter' assumption because max(id)+1 would reuse ids after deletion.",
+      "affects": [
+        "class",
+        "sequence",
+        "deployment"
+      ],
+      "req_ids": [
+        "REQ-014",
+        "REQ-018"
+      ],
+      "status": "applied",
+      "applied_in": 4
+    },
+    {
+      "id": "S-02",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Add the __main__ entry point and the object wiring",
+      "rationale": "No diagram shows who constructs JsonTaskRepository, TaskService and Cli, or how `python -m todo` passes argv and turns Cli.run's int into a process exit code. Without this the code generator has no composition root and the Cli/TaskService constructors are undefined.",
+      "proposed_change": "Add a `__main__.py` module (not a class) containing `raise SystemExit(Cli(TaskService(JsonTaskRepository())).run(sys.argv[1:]))`; add the corresponding constructors to the class diagram: `Cli(service: TaskService)`, `TaskService(repo: JsonTaskRepository)`, `JsonTaskRepository(path: str | None = None)`; reference the `python -m todo` module in the deployment diagram.",
+      "affects": [
+        "class",
+        "deployment",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-001",
+        "REQ-013",
+        "NFR-002"
+      ],
+      "status": "rejected",
+      "applied_in": null
+    },
+    {
+      "id": "S-03",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Model the corrupt-file and write-failure paths in the sequences",
+      "rationale": "REQ-015 and REQ-016 are musts, but there is no UC-07 sequence and every command sequence shows `R-->>S: tasks` with no branch for an unparsable or wrongly shaped file, so the StorageError path is never exercised. Likewise write_atomic is not specified to wrap OSError, so a permission or disk error would escape as a traceback",
+      "proposed_change": "Add a sequence for UC-07 covering: load() with a missing file -> empty list; load() with invalid JSON or a record not matching the task format -> StorageError, file untouched -> Cli.print_error -> exit 1; save() -> write_atomic -> os.replace. In the class diagram, have JsonTaskRepository.write_atomic convert OSError into StorageError, and add the `S->>R: load()` / `StorageError` alt to the UC-01..UC-06 sequences.",
+      "affects": [
+        "sequence",
+        "class"
+      ],
+      "req_ids": [
+        "REQ-015",
+        "REQ-016",
+        "NFR-003"
+      ],
+      "status": "applied",
+      "applied_in": 4
+    },
+    {
+      "id": "S-04",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Give Task a created parameter so reloads keep the stored timestamp",
+      "rationale": "Task is declared as `Task(id: int, title: str)` while also having a public `created` attribute and a `from_dict` factory. If the constructor stamps the current UTC time, from_dict must override it, and nothing in the diagram says so; a literal implementation would reset every timestamp on each load, silently breaking REQ-017. The sequence also shows title validation happening inside the constructor, which conflicts with the separate validate_title() call used by edit.",
+      "proposed_change": "Change to `Task(id: int, title: str, created: str | None = None)` where None means `datetime.now(timezone.utc).isoformat()`; require from_dict to pass the stored `created` value unchanged, and have the constructor call the same validate_title() used by set_title so both add and edit share one validation rule.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-011",
+        "REQ-017"
+      ],
+      "status": "applied",
+      "applied_in": 4
+    },
+    {
+      "id": "S-05",
+      "source": "review",
+      "category": "cohesion",
+      "severity": "medium",
+      "title": "Move JSON record mapping out of Task into JsonTaskRepository",
+      "rationale": "Task currently validates titles, filters by done flag, and also owns the stored JSON shape via to_dict()/from_dict(). The repository is supposed to be the only component that knows the file format, and REQ-016's 'valid JSON matching the task format' check needs exactly one owner that can raise StorageError.",
+      "proposed_change": "Remove `to_dict()`/`from_dict()` from Task; add private `JsonTaskRepository._task_to_dict(task: Task) -> dict` and `_task_from_dict(data: dict) -> Task` that validate id/title/done/created and raise `StorageError(path, message)` on any missing or mistyped field; keep Task as a value object with validate_title, set_title, set_done and matches.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-016",
+        "REQ-017"
+      ],
+      "status": "rejected",
+      "applied_in": null
+    },
+    {
+      "id": "S-06",
+      "source": "review",
+      "category": "consistency",
+      "severity": "low",
+      "title": "Type the list filter explicitly instead of a free string",
+      "rationale": "`list_tasks(filter_flag: str)` and `Task.matches(filter_flag: str)` leave the accepted values undefined ('--open', 'open', 'OPEN'?), so Cli and Task can disagree and every list silently returns nothing. The class diagram gives no enum or constant to anchor the mapping from argparse flags.",
+      "proposed_change": "Define the allowed values once (e.g. a module-level `Filter = Literal[\"all\", \"open\", \"done\"]` or three constants) and use it in both signatures; specify in Cli.run that no flag -> 'all', --open -> 'open', --done -> 'done', and record the mapping in the class diagram note for Cli and Task.matches.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-004"
+      ],
+      "status": "rejected",
+      "applied_in": null
+    },
+    {
+      "id": "S-07",
+      "source": "review",
+      "category": "naming",
+      "severity": "low",
+      "title": "Drop the Cli.argv attribute and spell out Cli state",
+      "rationale": "argv is passed to run(), not stored state, so `+list~str~ argv` duplicates the `run(argv)` parameter and may lead the generator to persist a stale argv on the instance. The class also shows a print_error(error: TodoError) helper without saying it consumes error.exit_code.",
+      "proposed_change": "Remove `argv` from Cli in the class diagram; keep `run(argv: list[str]) -> int` and add `Cli(service: TaskService)` as the only attribute (`-TaskService _service`). Document print_error as printing `error.to_message()` to stderr and using `error.exit_code` for the returned exit code.",
+      "affects": [
+        "class"
+      ],
+      "req_ids": [
+        "REQ-012",
+        "REQ-016"
+      ],
+      "status": "rejected",
+      "applied_in": null
+    }
+  ]
+}

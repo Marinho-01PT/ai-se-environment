@@ -1,0 +1,69 @@
+classDiagram
+  class Cli {
+    +list~str~ argv
+    +run(argv: list~str~) int
+    +parse_argv(argv: list~str~) dict
+    +format_task(task: Task) str
+    +print_error(error: TodoError) None
+  }
+  class _ArgumentParser {
+    +error(message: str) None
+  }
+  class TaskService {
+    -JsonTaskRepository repo
+    +create_task(title: str) Task
+    +list_tasks(filter_flag: str) list~Task~
+    +mark_done(task_id: int) Task
+    +mark_open(task_id: int) Task
+    +edit_title(task_id: int, new_title: str) Task
+    +delete_task(task_id: int, confirmed: bool) None
+  }
+  class Task {
+    +int id
+    +str title
+    +bool done
+    +str created
+    +Task(id: int, title: str, created: str) None
+    +validate_title(title: str) None
+    +set_title(new_title: str) None
+    +set_done(value: bool) None
+    +matches(filter_flag: str) bool
+    +to_dict() dict
+    +from_dict(data: dict) Task
+  }
+  class JsonTaskRepository {
+    +str path
+    -int _next_id
+    +resolve_path() str
+    +load() list~Task~
+    +save(tasks: list~Task~, next_id: int) None
+    +allocate_id() int
+    +get_next_id() int
+    +write_atomic(payload: dict) None
+  }
+  class TodoError {
+    +str message
+    +int exit_code
+    +to_message() str
+  }
+  class ValidationError {
+    +str message
+  }
+  class TaskNotFoundError {
+    +int task_id
+    +str message
+  }
+  class StorageError {
+    +str path
+    +str message
+  }
+  Cli --> _ArgumentParser : builds parser with
+  Cli --> TaskService : delegates commands
+  Cli ..> TodoError : reports
+  TaskService --> JsonTaskRepository : loads and saves
+  TaskService --> Task : creates and updates
+  JsonTaskRepository o-- Task : persists
+  JsonTaskRepository ..> StorageError : raises on corrupt file or write failure
+  ValidationError --|> TodoError
+  TaskNotFoundError --|> TodoError
+  StorageError --|> TodoError

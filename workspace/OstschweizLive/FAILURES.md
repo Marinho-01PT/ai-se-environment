@@ -113,3 +113,58 @@ now names the classes per container.
 - **Root cause category:** tooling/environment limit
 - **Resolution:** fixed with `PYTHONIOENCODING=utf-8`; no LLM call repeated.
 - **Human intervention needed?** no
+
+## P4 Code generation
+
+### F-12: Connection error on the plan call
+- **What I tried:** create the P4 file plan.
+- **What happened:** `LLMError: LLM request failed: Connection error.` after all 4 attempts with backoff. OpenRouter answered a plain `curl` right afterwards (HTTP 200, 5.3 s).
+- **Root cause category:** tooling/environment limit (network)
+- **Resolution:** fixed – `retry_plan` reused the stored request; the second attempt succeeded (60 s). No input lost.
+- **Human intervention needed?** yes (trigger the retry)
+
+### F-13: The first code plan silently reduced the scope
+- **What I tried:** review the first P4 plan (24 files) against requirements and design.
+- **What happened:**
+  - **Postgres dropped:** no Postgres driver in the dependencies; `db.py` "opens the SQL database" from a file path, i.e. SQLite. Cause: the environment's plan prompt asks for `create_app(<storage path>)` so that P5 tests can use a temp path – a convention made for SQLite/JSON apps.
+  - **Redis optional and ingest inside the API process:** "in-process fallback when no Redis URL is configured", `create_app(..., start_ingest=True)` – the two services became one process.
+  - **Tests in src/:** `ostschweiz_live/tests/test_normalization.py`, `test_integration_e2e.py`, `fixtures.py` planned as production files, `pytest` in the runtime dependencies – P4 tried to do P5's job.
+  - **Fabricated "recorded" fixture:** "the recorded St. Gallen stationboard response for 2025-03-04" – P4 has no network access, so this would be invented data presented as a real recording (REQ-030).
+  - **Invented endpoint:** `/delays` in addition to `/stats/delays`.
+- **Root cause category:** missing context (environment conventions conflict with a multi-service spec) + wrong API assumption / hallucination (fixture, endpoint)
+- **Resolution:** fixed by one round of developer feedback (`replan_with_feedback`, 23 s): `DATABASE_URL` with psycopg (SQLite only as test fallback), `REDIS_URL` with redis.asyncio (in-process bus only as test fallback), entrypoint modes `api` / `ingest` with a separate `create_ingest_app` and its own /health, no tests in src/, exactly the four REST endpoints. All five points were applied; still 24 files (limit 25).
+- **Human intervention needed?** yes – the tool raised no warning; nothing in the static checks catches a dropped database or a merged service.
+
+### F-14: File limit almost reached
+- **What I tried:** fit 17 classes + frontend + wiring into the plan.
+- **What happened:** 24 of the maximum 25 files (`MAX_FILES`). One more component (e.g. a separate migration module or a second frontend script) would fail plan validation.
+- **Root cause category:** tooling/environment limit
+- **Resolution:** no action needed in this run; the limit is the next ceiling for larger projects.
+- **Human intervention needed?** no
+
+**P4 result:** 24 files, ~7 700 lines, 21 min of generation (one call per file, 1 repair
+round), static check without problems, approved. Total P4 calls: 2 plan + 24 files + 1 repair
+(+1 failed connection).
+
+### F-15: Static check is green, but critical paths are unchecked and partly wrong
+- **What I tried:** review the generated code beyond the static check (syntax, planned classes, internal imports).
+- **What happened:**
+  - **Postgres path will never be executed before deployment:** P5 runs with the SQLite fallback, so the psycopg branch of `persistence/database.py` is untested. It rewrites placeholders with a naive `sql.replace("?", "%s")` (no escaping of literal `%` or `?` in SQL).
+  - **Blocking database calls in the async poll loop:** `IngestService` calls the synchronous `upsert_departures()` / `record_departures()` directly inside the asyncio task (`ingest_service.py:160`, `:351`); only `RetentionJob.run` goes through `asyncio.to_thread`. With five stations this is tolerable, under load it stalls the event loop and thus the poll schedule.
+- **Root cause category:** async/real-time complexity (blocking calls) + tooling/environment limit (no Postgres in P4/P5)
+- **Resolution:** unresolved; left in to see whether P5/P6 notice it (they cannot for Postgres).
+- **Human intervention needed?** yes (only a human review found it)
+
+### F-16: Cancellation field guessed from five candidate names
+- **What I tried:** check how REQ-005 (cancelled departures) is implemented, see F-04.
+- **What happened:** the normalizer checks `cancelled`, `canceled` on the stop and `cancelled`, `canceled`, `is_cancelled` on the entry (`domain/normalizer.py:168`). The model did not know the real field of the transport.opendata.ch stationboard and hedged with a shotgun of names – confirming that F-04 is a real knowledge gap.
+- **Root cause category:** wrong API assumption / hallucination
+- **Resolution:** unresolved – needs a recorded real response to settle.
+- **Human intervention needed?** yes
+
+### F-17: Orphan package folder left over from the first plan
+- **What I tried:** list the generated files.
+- **What happened:** `src/ostschweiz_live/tests/__init__.py` still exists. `code_store` created it for the first plan's test files; `replan_with_feedback` deleted the planned files but not the auto-created `__init__.py` / folder.
+- **Root cause category:** other (tool bug in the replan cleanup)
+- **Resolution:** unresolved (harmless: P5 runs `pytest tests` from the project root).
+- **Human intervention needed?** no

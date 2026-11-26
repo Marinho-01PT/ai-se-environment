@@ -1,0 +1,625 @@
+/* ==========================================================================
+   OstschweizLive – rider single-page UI stylesheet
+
+   Covers:
+     REQ-021  station picker
+     REQ-022  live departure board rows (updates happen in place, no reload)
+     REQ-023  visible "data stale" indicator
+     REQ-024  delay chart bars, bar labels and the "No delay data yet" state
+     REQ-025  WebSocket connection status
+     NFR-008  no accounts, no cookies, no tracking: no external fonts, no CDN
+              imports and no url() that could leak a client identifier.
+
+   Visibility contract used by app.js:
+     - .stale-indicator is hidden until it gets .visible / .is-visible / .show
+       (or <body> gets .is-stale) – REQ-023.
+     - .board-empty / .chart-empty are visible by default and are hidden with
+       the `hidden` attribute or the .hidden / .is-hidden class – REQ-024.
+     - The global [hidden] rule makes attribute based toggling always win.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Design tokens
+   -------------------------------------------------------------------------- */
+:root {
+  --bg: #0b1220;
+  --bg-panel: #121d2e;
+  --bg-panel-alt: #16223a;
+  --bg-row-alt: rgba(255, 255, 255, 0.025);
+  --bg-row-hover: rgba(53, 194, 165, 0.09);
+  --border: #24334f;
+  --border-strong: #31456b;
+  --text: #e9eefb;
+  --text-muted: #92a3c0;
+  --accent: #35c2a5;
+  --accent-strong: #1f9d84;
+  --warn: #f5a524;
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.16);
+  --radius-sm: 6px;
+  --radius: 12px;
+  --gap: 1rem;
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  --chart-height: 200px;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas,
+    monospace;
+}
+
+/* --------------------------------------------------------------------------
+   Base / reset
+   -------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Attribute based visibility always wins so `element.hidden = true/false`
+   behaves the same for every element the app toggles (REQ-023, REQ-024). */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0 0 3rem;
+  background:
+    radial-gradient(1100px 520px at 50% -12%, #17283f 0%, rgba(23, 40, 63, 0) 62%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   Page layout
+   -------------------------------------------------------------------------- */
+header,
+main,
+footer {
+  width: min(1100px, 100% - 2rem);
+  margin-inline: auto;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  padding: 1.25rem 0 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+main {
+  display: grid;
+  gap: calc(var(--gap) * 1.5);
+  padding-top: calc(var(--gap) * 1.25);
+}
+
+footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--gap);
+}
+
+section {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: calc(var(--gap) * 1.1);
+}
+
+/* --------------------------------------------------------------------------
+   Station picker (REQ-021)
+   -------------------------------------------------------------------------- */
+.station-picker {
+  min-width: 14rem;
+  padding: 0.55rem 2.2rem 0.55rem 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-panel-alt);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) calc(50% + 1px),
+    calc(100% - 0.75rem) calc(50% + 1px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.station-picker:hover {
+  border-color: var(--accent-strong);
+}
+
+.station-picker:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(53, 194, 165, 0.28);
+}
+
+.station-picker option {
+  background: var(--bg-panel-alt);
+  color: var(--text);
+}
+
+/* --------------------------------------------------------------------------
+   Data-stale indicator (REQ-023)
+   Hidden by default; app.js reveals it with .visible / .is-visible / .show
+   (or by flagging <body>), and hides it again on the next WebSocket message.
+   -------------------------------------------------------------------------- */
+.stale-indicator {
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: #ffd7d8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: stale-pulse 1.8s ease-in-out infinite;
+}
+
+.stale-indicator.visible,
+.stale-indicator.is-visible,
+.stale-indicator.show,
+.stale-indicator.active,
+.stale-indicator.stale,
+body.is-stale .stale-indicator,
+body.data-stale .stale-indicator {
+  display: inline-flex;
+}
+
+/* A blinking dot in front of the "data stale" label. */
+.stale-indicator::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.7);
+  animation: stale-dot 1.8s ease-in-out infinite;
+}
+
+@keyframes stale-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes stale-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(229, 72, 77, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Board header (REQ-022)
+   -------------------------------------------------------------------------- */
+.board-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: var(--gap);
+  font-size: 1.2rem;
+}
+
+.board-station-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.board-last-success {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Departure board table (REQ-022)
+   -------------------------------------------------------------------------- */
+.departure-board {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.departure-board caption {
+  caption-side: top;
+  text-align: left;
+  padding-bottom: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.departure-board thead th {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.departure-board td {
+  padding: 0.6rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+#departure-list tr {
+  transition: background-color 0.15s ease;
+}
+
+#departure-list tr:nth-child(even) {
+  background: var(--bg-row-alt);
+}
+
+#departure-list tr:hover {
+  background: var(--bg-row-hover);
+}
+
+#departure-list tr:last-child td {
+  border-bottom: none;
+}
+
+/* Row pieces – several aliases so app.js can name them freely. */
+.departure-line,
+.line,
+.line-badge {
+  display: inline-block;
+  min-width: 3rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel-alt);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.departure-destination,
+.destination {
+  font-weight: 600;
+}
+
+.departure-time,
+.departure-planned,
+.planned {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.departure-expected,
+.expected {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.departure-delay,
+.delay {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Delay severity colouring. */
+.delay-ontime,
+.delay-ok,
+.delay-on-time,
+.is-ontime {
+  color: var(--accent);
+}
+
+.delay-late,
+.delay-minor,
+.is-delayed {
+  color: var(--warn);
+}
+
+.delay-severe,
+.delay-critical,
+.is-late-strong {
+  color: var(--danger);
+}
+
+/* Cancelled departures (REQ-005 shown in the board). */
+#departure-list tr.is-cancelled,
+#departure-list tr.cancelled {
+  opacity: 0.55;
+}
+
+#departure-list tr.is-cancelled .departure-destination,
+#departure-list tr.is-cancelled .destination,
+#departure-list tr.cancelled .departure-destination,
+#departure-list tr.cancelled .destination {
+  text-decoration: line-through;
+}
+
+.cancelled-badge,
+.cancellation-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: #ffd7d8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* Placeholder shown when a station has no upcoming departures (REQ-024/022).
+   Visible by default, hidden by app.js through `hidden`/`.hidden`. */
+.board-empty,
+.chart-empty {
+  margin-top: 0.85rem;
+  padding: 0.85rem 0.25rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.board-empty.hidden,
+.board-empty.is-hidden,
+.chart-empty.hidden,
+.chart-empty.is-hidden {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Delay chart (REQ-024)
+   -------------------------------------------------------------------------- */
+.chart-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: var(--gap);
+  font-size: 1.2rem;
+}
+
+.delay-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: var(--chart-height);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(to top, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 /
+      100% 25%,
+    var(--bg-panel-alt);
+  overflow: hidden;
+}
+
+.delay-chart .chart-bar,
+.delay-chart .bar,
+.delay-chart .delay-bar,
+.delay-chart .chart-column {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 3px;
+  min-height: 2px;
+  align-self: flex-end;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  transition: height 0.35s ease, background-color 0.2s ease;
+}
+
+.delay-chart .chart-bar:hover,
+.delay-chart .bar:hover,
+.delay-chart .delay-bar:hover {
+  background: linear-gradient(180deg, #4bdcc0, var(--accent-strong));
+}
+
+/* Zero-delay hours still get a hairline so the 24 slots stay visible. */
+.chart-bar.is-zero,
+.bar.is-zero,
+.delay-bar.is-zero {
+  background: var(--border-strong);
+}
+
+.chart-bar-value,
+.bar-value,
+.chart-bar-label,
+.bar-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chart-bar-label,
+.bar-label {
+  margin-top: 0.3rem;
+}
+
+/* --------------------------------------------------------------------------
+   WebSocket connection status (REQ-025)
+   -------------------------------------------------------------------------- */
+.connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.connection-status::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.connection-status.connected,
+.connection-status.is-connected,
+.connection-status.open {
+  color: var(--accent);
+}
+
+.connection-status.connected::before,
+.connection-status.is-connected::before,
+.connection-status.open::before {
+  background: var(--accent);
+}
+
+.connection-status.reconnecting,
+.connection-status.connecting,
+.connection-status.is-reconnecting {
+  color: var(--warn);
+}
+
+.connection-status.reconnecting::before,
+.connection-status.connecting::before,
+.connection-status.is-reconnecting::before {
+  background: var(--warn);
+  animation: stale-pulse 1.2s ease-in-out infinite;
+}
+
+.connection-status.disconnected,
+.connection-status.closed,
+.connection-status.is-disconnected {
+  color: var(--danger);
+}
+
+.connection-status.disconnected::before,
+.connection-status.closed::before,
+.connection-status.is-disconnected::before {
+  background: var(--danger);
+}
+
+/* --------------------------------------------------------------------------
+   Utilities & accessibility
+   -------------------------------------------------------------------------- */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Responsive behaviour
+   -------------------------------------------------------------------------- */
+@media (max-width: 720px) {
+  header {
+    align-items: stretch;
+  }
+
+  .station-picker {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .departure-board thead th,
+  .departure-board td {
+    padding: 0.5rem 0.4rem;
+  }
+
+  .departure-board thead th:nth-child(4),
+  .departure-board td:nth-child(4) {
+    display: none; /* hide the "expected" column on narrow screens */
+  }
+
+  .delay-chart {
+    height: 150px;
+    gap: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Motion preferences
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .stale-indicator {
+    opacity: 1;
+  }
+}

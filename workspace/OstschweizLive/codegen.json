@@ -1,0 +1,595 @@
+{
+  "schema_version": 1,
+  "project": "OstschweizLive",
+  "plan": {
+    "package": "ostschweiz_live",
+    "framework": "fastapi",
+    "entrypoint": "ostschweiz_live/__main__.py",
+    "run_command": "python -m ostschweiz_live api",
+    "dependencies": [
+      "fastapi>=0.115,<1.0",
+      "uvicorn[standard]>=0.30,<1.0",
+      "httpx>=0.27,<1.0",
+      "psycopg[binary,pool]>=3.1,<4.0",
+      "redis>=5.0,<6.0"
+    ],
+    "files": [
+      {
+        "path": "ostschweiz_live/config.py",
+        "purpose": "Defines the Settings dataclass that reads host, port, mode, DATABASE_URL (postgresql:// or sqlite:/// fallback), REDIS_URL, station config path, poll interval and retention days from environment variables with production defaults.",
+        "classes": [],
+        "req_ids": [
+          "REQ-001",
+          "REQ-026",
+          "REQ-027",
+          "NFR-007",
+          "NFR-009"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/__main__.py",
+        "purpose": "Entrypoint that parses the mode argument ('api' or 'ingest'), builds Settings from the environment and starts the matching FastAPI app with uvicorn, so the two containers share one package but run separate processes.",
+        "classes": [],
+        "req_ids": [
+          "REQ-026",
+          "REQ-033",
+          "NFR-007"
+        ],
+        "depends_on": [
+          "ostschweiz_live/config.py",
+          "ostschweiz_live/app.py",
+          "ostschweiz_live/ingest_app.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/wiring.py",
+        "purpose": "Defines the CoreComponents container and build_core(database_url, station_config_path, redis_url) that opens the Database, initialises the schema and constructs repositories, StationConfig, DepartureNormalizer, RedisBus, DepartureBoardService, HealthService and the ingest components, so both containers wire the same objects.",
+        "classes": [],
+        "req_ids": [
+          "REQ-001",
+          "REQ-007",
+          "REQ-008",
+          "REQ-027",
+          "REQ-033",
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/persistence/database.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py",
+          "ostschweiz_live/domain/models.py",
+          "ostschweiz_live/domain/station_config.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/services/stationboard_client.py",
+          "ostschweiz_live/services/backoff_circuit_breaker.py",
+          "ostschweiz_live/services/retention_job.py",
+          "ostschweiz_live/services/redis_bus.py",
+          "ostschweiz_live/services/ingest_service.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/services/websocket_hub.py",
+          "ostschweiz_live/services/health_service.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/app.py",
+        "purpose": "Defines create_app(database_url, station_config_path=None, redis_url=None) for the api-service container: it wires the read model and WebSocket hub through build_core, includes the REST and WebSocket routers, mounts the static SPA and never starts the ingest poll loop.",
+        "classes": [],
+        "req_ids": [
+          "REQ-012",
+          "REQ-013",
+          "REQ-014",
+          "REQ-015",
+          "REQ-016",
+          "REQ-017",
+          "REQ-019",
+          "REQ-021",
+          "REQ-026",
+          "REQ-033",
+          "NFR-004"
+        ],
+        "depends_on": [
+          "ostschweiz_live/wiring.py",
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/api/websocket.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/ingest_app.py",
+        "purpose": "Defines create_ingest_app(database_url, station_config_path=None, redis_url=None) for the ingest-service container: a minimal FastAPI app exposing GET /health through HealthService whose lifespan starts and cancels IngestService.run(), which itself schedules RetentionJob.",
+        "classes": [],
+        "req_ids": [
+          "REQ-001",
+          "REQ-011",
+          "REQ-033",
+          "NFR-007",
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/wiring.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/domain/models.py",
+        "purpose": "Defines the Station and Departure value objects with UTC-aware planned/expected times, optional delay, has_real_time and cancelled flags, and the deduplication identity_key of station id, line, destination and planned departure.",
+        "classes": [
+          "Station",
+          "Departure"
+        ],
+        "req_ids": [
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-006",
+          "REQ-013",
+          "REQ-014",
+          "REQ-027"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/domain/station_config.py",
+        "purpose": "StationConfig loads and validates the mounted station configuration file (id, display name, upstream station id), falling back to the built-in default five-station list, and provides get_station and list_stations lookups.",
+        "classes": [
+          "StationConfig"
+        ],
+        "req_ids": [
+          "REQ-013",
+          "REQ-015",
+          "REQ-019",
+          "REQ-027"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/domain/normalizer.py",
+        "purpose": "DepartureNormalizer converts raw upstream entries into UTC departures, computes the optional delay in seconds and the has_real_time flag from the prognosis, preserves the cancelled flag and offers to_utc_iso as the single ISO-8601 'Z' timestamp serializer.",
+        "classes": [
+          "DepartureNormalizer"
+        ],
+        "req_ids": [
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-006",
+          "REQ-029"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/persistence/database.py",
+        "purpose": "Database wraps either a psycopg connection pool for postgresql:// URLs or a single locked sqlite3 connection for sqlite:/// URLs, translates '?' placeholders to '%s' on Postgres, creates the departures and delay_samples schema with the UNIQUE deduplication constraint and index, and answers ping for health checks.",
+        "classes": [],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-016",
+          "REQ-033",
+          "NFR-002",
+          "NFR-009"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/persistence/departure_repository.py",
+        "purpose": "DepartureRepository persists normalized departures idempotently by natural key using portable UPDATE-then-INSERT SQL against the UNIQUE constraint, returns only genuinely changed rows for fan-out, serves the upcoming board and last_success_at, and purges rows older than a cutoff.",
+        "classes": [
+          "DepartureRepository"
+        ],
+        "req_ids": [
+          "REQ-006",
+          "REQ-007",
+          "REQ-008",
+          "REQ-012",
+          "REQ-014",
+          "NFR-002",
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/persistence/database.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/persistence/delay_stats_repository.py",
+        "purpose": "DelayStatsRepository upserts one delay sample per departure identity and returns hourly per-line averages for the last 24 hours, building the hour bucket in Python for SQL portability while excluding cancelled and null-delay samples, and purges samples older than a cutoff.",
+        "classes": [
+          "DelayStatsRepository"
+        ],
+        "req_ids": [
+          "REQ-005",
+          "REQ-016",
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/persistence/database.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/stationboard_client.py",
+        "purpose": "StationboardClient calls the external stationboard HTTP API with a 10 second timeout and raises StationboardUnavailable for non-2xx responses, timeouts and transport errors.",
+        "classes": [
+          "StationboardClient",
+          "StationboardUnavailable"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-009",
+          "REQ-010",
+          "REQ-030",
+          "REQ-032"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/services/backoff_circuit_breaker.py",
+        "purpose": "BackoffCircuitBreaker keeps per-station closed/open/half-open state, opens after five consecutive failures for 60 seconds, allows exactly one probe request, and computes exponential backoff from 1 s doubling to a 60 s cap with plus or minus 20 percent jitter.",
+        "classes": [
+          "BackoffCircuitBreaker"
+        ],
+        "req_ids": [
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "REQ-032",
+          "NFR-005"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/services/retention_job.py",
+        "purpose": "RetentionJob deletes departure rows older than the configurable 7 day cutoff and delay samples older than the configurable 90 day cutoff through the repositories, logging the number of purged rows.",
+        "classes": [
+          "RetentionJob"
+        ],
+        "req_ids": [
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/redis_bus.py",
+        "purpose": "RedisBus publishes changed departure payloads as JSON on the channel 'station:{station_id}' through redis.asyncio and keeps one background listener per station channel via subscribe_station/unsubscribe_station, using an in-process bus only when REDIS_URL is empty.",
+        "classes": [
+          "RedisBus"
+        ],
+        "req_ids": [
+          "REQ-008",
+          "REQ-018",
+          "REQ-020",
+          "REQ-033",
+          "NFR-001"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/normalizer.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/ingest_service.py",
+        "purpose": "IngestService runs one asyncio task per configured station polling every 30 seconds through the breaker and client, isolates station failures, normalizes and upserts departures, records delay samples, publishes only changed rows via RedisBus and schedules RetentionJob every retention_interval_seconds.",
+        "classes": [
+          "IngestService"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-007",
+          "REQ-008",
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "NFR-003",
+          "NFR-009"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py",
+          "ostschweiz_live/domain/station_config.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/services/stationboard_client.py",
+          "ostschweiz_live/services/backoff_circuit_breaker.py",
+          "ostschweiz_live/services/retention_job.py",
+          "ostschweiz_live/services/redis_bus.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/board_service.py",
+        "purpose": "DepartureBoardService implements the REST read model: station listing and existence checks, the 30 soonest upcoming departures with is_stale and last_success_at computed from the 90 second threshold, and hourly delay statistics, emitting all timestamps with to_utc_iso.",
+        "classes": [
+          "DepartureBoardService"
+        ],
+        "req_ids": [
+          "REQ-012",
+          "REQ-013",
+          "REQ-014",
+          "REQ-015",
+          "REQ-016",
+          "NFR-002",
+          "NFR-004"
+        ],
+        "depends_on": [
+          "ostschweiz_live/domain/models.py",
+          "ostschweiz_live/domain/station_config.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/websocket_hub.py",
+        "purpose": "WebSocketHub stores live connections per client id and station, refcounts exactly one Redis subscription per station, sends the REST-built snapshot on connect, fans Redis updates out to the matching connections and unsubscribes when the last client of a station disconnects.",
+        "classes": [
+          "WebSocketHub"
+        ],
+        "req_ids": [
+          "REQ-017",
+          "REQ-018",
+          "REQ-019",
+          "REQ-020",
+          "NFR-001"
+        ],
+        "depends_on": [
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/services/redis_bus.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/services/health_service.py",
+        "purpose": "Contains HealthService and the thin DependencyProbe, which pings the database and the Redis client without touching the query repositories and lets HealthService build the ok or degraded /health payload for either container.",
+        "classes": [
+          "HealthService",
+          "DependencyProbe"
+        ],
+        "req_ids": [
+          "REQ-033",
+          "NFR-004"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/api/rest.py",
+        "purpose": "FastAPI router implementing exactly GET /stations, GET /stations/{id}/departures (404 with an error field for unknown ids), GET /stats/delays with optional station and hours filters, and GET /health, all delegated to DepartureBoardService and HealthService.",
+        "classes": [],
+        "req_ids": [
+          "REQ-012",
+          "REQ-013",
+          "REQ-014",
+          "REQ-015",
+          "REQ-016",
+          "REQ-033",
+          "NFR-002",
+          "NFR-004"
+        ],
+        "depends_on": [
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/services/health_service.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/api/websocket.py",
+        "purpose": "FastAPI WebSocket route for /ws/stations/{id} that closes unknown stations with code 4404, connects the client to WebSocketHub, sends the snapshot as the first message and disconnects the client on close.",
+        "classes": [],
+        "req_ids": [
+          "REQ-017",
+          "REQ-018",
+          "REQ-019",
+          "REQ-020",
+          "NFR-001"
+        ],
+        "depends_on": [
+          "ostschweiz_live/services/websocket_hub.py",
+          "ostschweiz_live/services/board_service.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/static/index.html",
+        "purpose": "Static single-page shell that loads styles.css and app.js and provides the station picker, board header, departure list, data-stale banner and delay chart containers.",
+        "classes": [],
+        "req_ids": [
+          "REQ-021",
+          "REQ-022",
+          "REQ-023",
+          "REQ-024",
+          "REQ-025",
+          "NFR-008"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "ostschweiz_live/static/app.js",
+        "purpose": "Implements FrontendApp with station picker loading from GET /stations, board rendering from GET /stations/{id}/departures, delay chart rendering from GET /stats/delays, WebSocket snapshot and update handling, the 90 second data-stale indicator and 1 to 30 second reconnection backoff.",
+        "classes": [
+          "FrontendApp"
+        ],
+        "req_ids": [
+          "REQ-021",
+          "REQ-022",
+          "REQ-023",
+          "REQ-024",
+          "REQ-025",
+          "NFR-008"
+        ],
+        "depends_on": [
+          "ostschweiz_live/static/index.html",
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/api/websocket.py"
+        ]
+      },
+      {
+        "path": "ostschweiz_live/static/styles.css",
+        "purpose": "Stylesheet for the departure board rows, station picker, data-stale banner and delay chart bars.",
+        "classes": [],
+        "req_ids": [
+          "REQ-022",
+          "REQ-023",
+          "REQ-024",
+          "NFR-008"
+        ],
+        "depends_on": [
+          "ostschweiz_live/static/index.html"
+        ]
+      }
+    ]
+  },
+  "design_revision": 3,
+  "requirements_revision": 1,
+  "files": [
+    {
+      "path": "ostschweiz_live/config.py",
+      "status": "generated",
+      "sha256": "74c0f0cccdc0461f359fc9083ed3d6a002a11be8fb0d6f88b06c9a7d673deebd",
+      "updated_at": "2026-11-26T21:20:37+00:00"
+    },
+    {
+      "path": "ostschweiz_live/__main__.py",
+      "status": "generated",
+      "sha256": "2718abd7551a5d5cde2fdefe08434eb4399b8bb4e0a05b28cbac0088a8f20176",
+      "updated_at": "2026-11-26T21:41:20+00:00"
+    },
+    {
+      "path": "ostschweiz_live/wiring.py",
+      "status": "generated",
+      "sha256": "0b0f9b9e806cbf59e2b7bdbbec80e45266e1721f7a58067630f087ccf5d47502",
+      "updated_at": "2026-11-26T21:38:02+00:00"
+    },
+    {
+      "path": "ostschweiz_live/app.py",
+      "status": "generated",
+      "sha256": "ab1604401224c9a8e5fee1646ffbf165deeca82b1a9fa100bbdbdac809801f47",
+      "updated_at": "2026-11-26T21:38:32+00:00"
+    },
+    {
+      "path": "ostschweiz_live/ingest_app.py",
+      "status": "generated",
+      "sha256": "2ad928fa14cafabb6a307bded540f3db12a5d9ea49bb46b302fa9a189dc054cd",
+      "updated_at": "2026-11-26T21:38:57+00:00"
+    },
+    {
+      "path": "ostschweiz_live/domain/models.py",
+      "status": "generated",
+      "sha256": "1fc0013f804ce459cd2301d85e8a8b742b5efe44562264133100ead1bd2c15a9",
+      "updated_at": "2026-11-26T21:20:55+00:00"
+    },
+    {
+      "path": "ostschweiz_live/domain/station_config.py",
+      "status": "generated",
+      "sha256": "04bd78c065b7d9881bebd75900eeca44c3c7997ad78418c6574e835883e5e12e",
+      "updated_at": "2026-11-26T21:25:07+00:00"
+    },
+    {
+      "path": "ostschweiz_live/domain/normalizer.py",
+      "status": "generated",
+      "sha256": "3301e451f129222afde90352560ea939b43b04430de575a54998784b126c8bda",
+      "updated_at": "2026-11-26T21:24:47+00:00"
+    },
+    {
+      "path": "ostschweiz_live/persistence/database.py",
+      "status": "generated",
+      "sha256": "f9d911fc4754394e96750b578d4ca9acc712629e2b4c547dbd91d72da56ea785",
+      "updated_at": "2026-11-26T21:22:14+00:00"
+    },
+    {
+      "path": "ostschweiz_live/persistence/departure_repository.py",
+      "status": "generated",
+      "sha256": "67644cac34bdc012122ccc4f3f8c00878e52d88bd4ce83dc4ce88c3b142a48a0",
+      "updated_at": "2026-11-26T21:28:18+00:00"
+    },
+    {
+      "path": "ostschweiz_live/persistence/delay_stats_repository.py",
+      "status": "generated",
+      "sha256": "13c4193423a7ee1c880f113eb6170558272d70dffbb45b90beaae1d29bb30341",
+      "updated_at": "2026-11-26T21:27:11+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/stationboard_client.py",
+      "status": "generated",
+      "sha256": "caafd6a6f4be700f0f17f9997717dbf65f63cdd84b33b92122517277e13f83cc",
+      "updated_at": "2026-11-26T21:24:04+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/backoff_circuit_breaker.py",
+      "status": "generated",
+      "sha256": "7dcbdb8f7008bc6c0de829dd2349bf06345a44c2f2064dc15d61fc0e76b178c5",
+      "updated_at": "2026-11-26T21:22:50+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/retention_job.py",
+      "status": "generated",
+      "sha256": "24074636f89467024dd60439bd58ccdf9d05764af861de351c182f144011f109",
+      "updated_at": "2026-11-26T21:30:02+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/redis_bus.py",
+      "status": "generated",
+      "sha256": "59babfbf631f6dbb10d164b9cbfb156894aa73e27e5cc39a412ee6f25b3c2503",
+      "updated_at": "2026-11-26T21:29:12+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/ingest_service.py",
+      "status": "generated",
+      "sha256": "09d956a850298559e16e73d8dba1cb31ad644780e67121dc564e42c4df422665",
+      "updated_at": "2026-11-26T21:33:28+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/board_service.py",
+      "status": "generated",
+      "sha256": "c79b34136ca8965dfdbbc3cfdebac7421fcf367e5a6f328e4ec3c077d7981f3d",
+      "updated_at": "2026-11-26T21:29:53+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/websocket_hub.py",
+      "status": "generated",
+      "sha256": "e369cc345c3e419ae6b975ea6a13eb26c0fb0686244e70068193501b95bdf561",
+      "updated_at": "2026-11-26T21:35:05+00:00"
+    },
+    {
+      "path": "ostschweiz_live/services/health_service.py",
+      "status": "generated",
+      "sha256": "dc99276f6188ce6ca096c696b771dd24870718a41aa161c12926a57741530447",
+      "updated_at": "2026-11-26T21:23:37+00:00"
+    },
+    {
+      "path": "ostschweiz_live/api/rest.py",
+      "status": "generated",
+      "sha256": "5d6d8f81447b1c98baeba4c65d5ab730d834f7d87a7b87c3f6e94b17804eaba5",
+      "updated_at": "2026-11-26T21:32:03+00:00"
+    },
+    {
+      "path": "ostschweiz_live/api/websocket.py",
+      "status": "generated",
+      "sha256": "edc518a275f198508ba041c9daf1b1f7b95aec5e0e1743670b5121e6bfab77f2",
+      "updated_at": "2026-11-26T21:36:03+00:00"
+    },
+    {
+      "path": "ostschweiz_live/static/index.html",
+      "status": "generated",
+      "sha256": "daa881f885ae133bf4cae8658bf1dbfe530047e5a39e3eca595770f236a86cc8",
+      "updated_at": "2026-11-26T21:24:17+00:00"
+    },
+    {
+      "path": "ostschweiz_live/static/app.js",
+      "status": "generated",
+      "sha256": "459112b9994e510d02c53f2401fc7ced1463f978c599e57bd6dd65fde44e1ac0",
+      "updated_at": "2026-11-26T21:40:13+00:00"
+    },
+    {
+      "path": "ostschweiz_live/static/styles.css",
+      "status": "generated",
+      "sha256": "61814e93ef9b576f50a2406afbf774b29c952a34b2498ee7cd6a3e29e2e516b5",
+      "updated_at": "2026-11-26T21:25:44+00:00"
+    }
+  ],
+  "problems": [],
+  "updated_at": "2026-11-26T21:41:21+00:00"
+}

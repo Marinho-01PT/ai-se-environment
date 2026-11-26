@@ -332,16 +332,16 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-26T19:17:35+00:00",
+    "at": "2026-11-26T19:34:48+00:00",
     "passed": 152,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "duration": 0.73,
+    "duration": 0.89,
     "exit_code": 0,
     "timed_out": false,
     "fingerprint": "55d479328192b402e98c9307255a092eb9d04d16f17d8dcdaef945c4231cb79d",
-    "output": "........................................................................ [ 47%]\n........................................................................ [ 94%]\n........                                                                 [100%]\n152 passed in 0.44s\n",
+    "output": "........................................................................ [ 47%]\n........................................................................ [ 94%]\n........                                                                 [100%]\n152 passed in 0.60s\n",
     "cases": [
       {
         "nodeid": "workspace/tests/test_add_task.py::To-Do-App::test_add_first_task_to_missing_file",
@@ -1560,7 +1560,7 @@
         "details": ""
       }
     ],
-    "label": "fix round 2"
+    "label": "manual"
   },
   "history": [
     {
@@ -1572,6 +1572,16 @@
       "at": "2026-11-26T19:17:08+00:00",
       "label": "fix round 1",
       "summary": "148 passed, 4 failed"
+    },
+    {
+      "at": "2026-11-26T19:17:35+00:00",
+      "label": "fix round 2",
+      "summary": "152 passed"
+    },
+    {
+      "at": "2026-11-26T19:20:42+00:00",
+      "label": "deploy fix",
+      "summary": "152 passed"
     }
   ],
   "fix_rounds": [
@@ -1618,5 +1628,5 @@
       "after": "152 passed"
     }
   ],
-  "updated_at": "2026-11-26T19:17:35+00:00"
+  "updated_at": "2026-11-26T19:34:48+00:00"
 }

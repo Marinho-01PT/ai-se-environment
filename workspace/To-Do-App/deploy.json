@@ -1,0 +1,50 @@
+{
+  "project": "To-Do-App",
+  "config": {
+    "kind": "cli",
+    "port": null,
+    "start_command": [
+      "python",
+      "-m",
+      "todo"
+    ],
+    "env": [
+      {
+        "name": "TODO_FILE",
+        "value": "/data/todo.json",
+        "purpose": "Overrides the default ~/.todo.json storage path (read by resolve_task_file in todo/__main__.py) so the task file lives in the mounted data volume."
+      }
+    ],
+    "data_dir": "/data",
+    "healthcheck_path": "/",
+    "local_only": false,
+    "local_only_reason": "",
+    "smoke_commands": [
+      [
+        "add",
+        "smoke test"
+      ],
+      [
+        "list"
+      ]
+    ],
+    "smoke_expect": "smoke test",
+    "notes": "This is a command-line tool (python -m todo), not an HTTP server: no port is published and no host/port options are passed (the entrypoint accepts none). The start command is the ENTRYPOINT, so `docker compose run --rm app add \"milk\"` and `docker compose run --rm app list` work. TODO_FILE is the only environment variable the code reads (resolve_task_file) and points the single JSON task file at /data/todo.json inside the named volume; the repository writes atomically (temporary file in the same directory + os.replace), so that directory must be the writable volume and must be owned by the non-root user. The default ~/.todo.json is avoided because the container home directory is not persistent."
+  },
+  "problems": [],
+  "edited": [],
+  "smoke": null,
+  "start_check": {
+    "at": "2026-11-26T19:34:20+00:00",
+    "ok": true,
+    "stage": "done",
+    "message": "2 command(s) exited with 0, output contains 'smoke test'.",
+    "status_code": null,
+    "duration": 0.09308233298361301,
+    "build_output": "",
+    "logs": "$ python -m todo add smoke test\nAdded task 1: smoke test\n$ python -m todo list\n1  [ ] smoke test",
+    "fingerprint": "2a92bd82cd049c602f2070419c24ced30defa5486a391de2e0dbea6185bf2f8c"
+  },
+  "fixes": [],
+  "updated_at": "2026-11-26T19:34:20+00:00"
+}

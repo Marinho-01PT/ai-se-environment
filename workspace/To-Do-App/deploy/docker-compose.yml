@@ -1,0 +1,16 @@
+# Rendered by the AI-SE environment (P6). A command-line tool; run a command with:
+#   docker compose -f deploy/docker-compose.yml run --rm app list
+name: to-do-app
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: to-do-app:latest
+    environment:
+      TODO_FILE: "/data/todo.json"
+    volumes:
+      - "to-do-app-data:/data"
+
+volumes:
+  to-do-app-data: {}

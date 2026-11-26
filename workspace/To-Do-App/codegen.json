@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "project": "To-Do-App",
+  "plan": {
+    "package": "todo",
+    "framework": "fastapi",
+    "entrypoint": "todo/__main__.py",
+    "run_command": "python -m todo",
+    "dependencies": [
+      "fastapi>=0.110,<1"
+    ],
+    "files": [
+      {
+        "path": "todo/domain/errors.py",
+        "purpose": "Defines the TodoError base class (message, exit_code, to_message) and its ValidationError, TaskNotFoundError and StorageError subclasses used for all failed commands.",
+        "classes": [
+          "TodoError",
+          "ValidationError",
+          "TaskNotFoundError",
+          "StorageError"
+        ],
+        "req_ids": [
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "REQ-012",
+          "REQ-016",
+          "NFR-003"
+        ],
+        "depends_on": []
+      },
+      {
+        "path": "todo/domain/task.py",
+        "purpose": "Contains the Task entity with id, title, done flag and ISO 8601 UTC created timestamp, including validate_title, set_title, set_done, matches, to_dict and from_dict.",
+        "classes": [
+          "Task"
+        ],
+        "req_ids": [
+          "REQ-007",
+          "REQ-011",
+          "REQ-017",
+          "REQ-020"
+        ],
+        "depends_on": [
+          "todo/domain/errors.py"
+        ]
+      },
+      {
+        "path": "todo/persistence/json_repository.py",
+        "purpose": "Implements JsonTaskRepository: resolves the path from TODO_FILE or ~/.todo.json, loads a missing file as an empty list, rejects corrupt JSON or bad records with StorageError, tracks the persisted next_id, and saves atomically via a temporary file plus os.replace.",
+        "classes": [
+          "JsonTaskRepository"
+        ],
+        "req_ids": [
+          "REQ-013",
+          "REQ-014",
+          "REQ-015",
+          "REQ-016",
+          "REQ-018",
+          "NFR-001",
+          "NFR-003"
+        ],
+        "depends_on": [
+          "todo/domain/task.py",
+          "todo/domain/errors.py"
+        ]
+      },
+      {
+        "path": "todo/services/task_service.py",
+        "purpose": "Implements TaskService with create_task, list_tasks, mark_done, mark_open, edit_title and delete_task, validating input, enforcing confirmation and id rules and coordinating load, allocate_id, get_next_id and save on the repository.",
+        "classes": [
+          "TaskService"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-006",
+          "REQ-007",
+          "REQ-008",
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "REQ-014",
+          "REQ-017",
+          "REQ-018",
+          "NFR-001"
+        ],
+        "depends_on": [
+          "todo/domain/task.py",
+          "todo/domain/errors.py",
+          "todo/persistence/json_repository.py"
+        ]
+      },
+      {
+        "path": "todo/api/cli.py",
+        "purpose": "Contains the Cli class that parses argv with the private _ArgumentParser subclass, dispatches commands to TaskService, renders task lines and error messages and returns the process exit code.",
+        "classes": [
+          "Cli",
+          "_ArgumentParser"
+        ],
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-008",
+          "REQ-009",
+          "REQ-012",
+          "REQ-019",
+          "REQ-020",
+          "NFR-002"
+        ],
+        "depends_on": [
+          "todo/services/task_service.py",
+          "todo/domain/task.py",
+          "todo/domain/errors.py"
+        ]
+      },
+      {
+        "path": "todo/app.py",
+        "purpose": "Provides the create_app(task_file=None) factory that resolves the storage location, builds the JsonTaskRepository, TaskService and Cli and returns the wired application container so tests can pass a temporary path.",
+        "classes": [],
+        "req_ids": [
+          "REQ-013",
+          "REQ-014",
+          "REQ-015"
+        ],
+        "depends_on": [
+          "todo/persistence/json_repository.py",
+          "todo/services/task_service.py",
+          "todo/api/cli.py"
+        ]
+      },
+      {
+        "path": "todo/__main__.py",
+        "purpose": "Entrypoint that reads the task file path from the TODO_FILE environment variable or its default, builds the app via create_app and runs the Cli with sys.argv, exiting with the returned code.",
+        "classes": [],
+        "req_ids": [
+          "REQ-013",
+          "REQ-014",
+          "NFR-002"
+        ],
+        "depends_on": [
+          "todo/app.py",
+          "todo/api/cli.py"
+        ]
+      }
+    ]
+  },
+  "design_revision": 4,
+  "requirements_revision": 1,
+  "files": [
+    {
+      "path": "todo/domain/errors.py",
+      "status": "generated",
+      "sha256": "fe11fee3e707487f8865043acc071c8616b3e2a8d09bfefac39f3a460877d24b",
+      "updated_at": "2026-11-26T18:57:40+00:00"
+    },
+    {
+      "path": "todo/domain/task.py",
+      "status": "generated",
+      "sha256": "938d2567aedd1c2a53bf6590fdabe674adb53ad0b9afab7ca7fb57bc77254f8d",
+      "updated_at": "2026-11-26T18:58:06+00:00"
+    },
+    {
+      "path": "todo/persistence/json_repository.py",
+      "status": "edited",
+      "sha256": "139acce9d908ea5fe3c42f2f00754ad75926801859ce3a7ec9b44cba6f64aa76",
+      "updated_at": "2026-11-26T19:17:06+00:00"
+    },
+    {
+      "path": "todo/services/task_service.py",
+      "status": "edited",
+      "sha256": "ac9ad9659f61b8843caae3443587a44e190f7c7ad904672e80b031e3116f8d78",
+      "updated_at": "2026-11-26T19:17:35+00:00"
+    },
+    {
+      "path": "todo/api/cli.py",
+      "status": "edited",
+      "sha256": "30d03686cef21854b381d8586000817c6629f8df34d8016d4842a420b5495048",
+      "updated_at": "2026-11-26T19:16:40+00:00"
+    },
+    {
+      "path": "todo/app.py",
+      "status": "generated",
+      "sha256": "c0ec6ae02169c45f3bb9eeb043483c32b971fa7a31e6c580b067806ba8ee02a4",
+      "updated_at": "2026-11-26T19:02:31+00:00"
+    },
+    {
+      "path": "todo/__main__.py",
+      "status": "generated",
+      "sha256": "8d2e11aedb0c077ca51afd1dfc03a57fd8ec6f2dc2bc0d4bdde0799d25deef74",
+      "updated_at": "2026-11-26T19:02:55+00:00"
+    }
+  ],
+  "problems": [],
+  "updated_at": "2026-11-26T19:17:35+00:00"
+}

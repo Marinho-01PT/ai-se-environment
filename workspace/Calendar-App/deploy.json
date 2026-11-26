@@ -1,0 +1,49 @@
+{
+  "project": "Calendar-App",
+  "config": {
+    "port": 8000,
+    "start_command": [
+      "python",
+      "-m",
+      "calendar_app"
+    ],
+    "env": [
+      {
+        "name": "CALENDAR_HOST",
+        "value": "0.0.0.0",
+        "purpose": "Bind the Flask server to all interfaces inside the container so the published Docker port can reach it; NFR-006 requires 0.0.0.0 inside the container while publishing only on host loopback."
+      },
+      {
+        "name": "CALENDAR_PORT",
+        "value": "8000",
+        "purpose": "Keep the server listening on port 8000 inside the container, matching the published 127.0.0.1:8000 host port."
+      },
+      {
+        "name": "CALENDAR_DB_PATH",
+        "value": "/data/calendar.db",
+        "purpose": "Store the SQLite calendar database in the persistent named volume mounted at /data, so committed events survive container restarts (NFR-003)."
+      }
+    ],
+    "data_dir": "/data",
+    "healthcheck_path": "/",
+    "local_only": true,
+    "local_only_reason": "NFR-006 requires the app to be reachable only from the local machine: the container binds 0.0.0.0 inside Docker but the port must be published only as 127.0.0.1:8000, so other devices on the network cannot connect.",
+    "notes": "Run with docker compose up. Publish the service port as 127.0.0.1:8000:8000 and mount a named volume at /data; the container stores /data/calendar.db. The same image uses python -m calendar_app and reads configuration from the CALENDAR_* environment variables."
+  },
+  "problems": [],
+  "edited": [],
+  "smoke": null,
+  "start_check": {
+    "at": "2026-11-26T14:33:07+00:00",
+    "ok": true,
+    "stage": "done",
+    "message": "`python -m calendar_app` started and GET / answered 200.",
+    "status_code": 200,
+    "duration": 0.5461544580757618,
+    "build_output": "",
+    "logs": "Calendar app listening on http://0.0.0.0:64354 (database: /var/folders/nr/v5m21pks103fpq8ld3fn_0y80000gn/T/aise-start-fm8wdj6_/calendar.db)\n * Serving Flask app 'calendar_app.api.api_server'\n * Debug mode: off\n\u001b[31m\u001b[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.\u001b[0m\n * Running on all addresses (0.0.0.0)\n * Running on http://127.0.0.1:64354\n * Running on http://10.255.151.182:64354\n\u001b[33mPress CTRL+C to quit\u001b[0m\n127.0.0.1 - - [26/Nov/2026 15:33:07] \"GET / HTTP/1.1\" 200 -\n",
+    "fingerprint": "baaf4905dc57c8841ec47471cdca9eb6b7f9323eb1444578d6b9462d04fc2837"
+  },
+  "fixes": [],
+  "updated_at": "2026-11-26T14:33:07+00:00"
+}

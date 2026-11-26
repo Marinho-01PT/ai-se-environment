@@ -1,0 +1,6 @@
+# Only the source code goes into the build context.
+*
+!src
+!src/**
+**/__pycache__
+**/*.pyc

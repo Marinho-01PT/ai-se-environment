@@ -466,6 +466,37 @@
         "errors": 0
       },
       "ts": "2026-11-26T13:58:48+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "request",
+      "text": "Containerise the tested application.",
+      "phase": "P6",
+      "payload": {
+        "guidance": null
+      },
+      "ts": "2026-11-26T14:00:24+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "deploy",
+      "text": "Container configuration: port 8000 on 127.0.0.1 only, data volume at /data, start: `python -m calendar_app`. Wrote deploy/Dockerfile, deploy/docker-compose.yml and deploy/README.md. Static check: no problems. Start check FAILED: `python -m calendar_app` did not come up (the process exited, see the log).",
+      "phase": "P6",
+      "payload": {
+        "port": 8000
+      },
+      "ts": "2026-11-26T14:00:31+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "smoke",
+      "text": "\u2705 Start check: `python -m calendar_app` started and GET / answered 200.",
+      "phase": "P6",
+      "payload": {
+        "ok": true,
+        "stage": "done"
+      },
+      "ts": "2026-11-26T14:33:07+00:00"
     }
   ]
 }

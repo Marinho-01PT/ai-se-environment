@@ -1,0 +1,21 @@
+# Rendered by the AI-SE environment (P6). Start with:
+#   docker compose -f deploy/docker-compose.yml up --build
+name: calendar-app
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: calendar-app:latest
+    ports:
+      - "127.0.0.1:8000:8000"   # localhost only: NFR-006 requires the app to be reachable only from the local machine: the contai
+    environment:
+      CALENDAR_HOST: "0.0.0.0"
+      CALENDAR_PORT: "8000"
+      CALENDAR_DB_PATH: "/data/calendar.db"
+    volumes:
+      - "calendar-app-data:/data"
+    restart: unless-stopped
+
+volumes:
+  calendar-app-data: {}

@@ -1,0 +1,40 @@
+sequenceDiagram
+  actor Rider as Transit Rider
+  participant UI as FrontendApp
+  participant Board as DepartureBoardService
+  participant Repo as DepartureRepository
+  participant WS as WebSocketHub
+  participant Bus as RedisBus
+  Note over Rider,Bus: UC-07 View live board and stale indicator (REQ-021, REQ-022, REQ-023, REQ-025)
+  Rider->>UI: select station
+  UI->>Board: get_departures(station_id)
+  Board->>Repo: find_upcoming(station_id, 30)
+  Repo-->>Board: departures
+  Board->>Repo: last_success_at(station_id)
+  Repo-->>Board: last_success_at
+  Board->>Board: is_stale(last_success_at)
+  Board-->>UI: board with is_stale
+  UI->>UI: render_board(board)
+  UI->>WS: connect(client_id, station_id)
+  WS->>Board: station_exists(station_id)
+  alt station not configured
+    WS-->>UI: on_ws_close(4404)
+  else configured station
+    WS->>Board: get_departures(station_id)
+    Board->>Repo: find_upcoming(station_id, 30)
+    Repo-->>Board: departures
+    Board-->>WS: board
+    WS->>WS: send_snapshot(client_id, board)
+    WS-->>UI: on_ws_message(board)
+    UI->>UI: render_board(board)
+    loop each Redis update
+      Bus->>WS: on_redis_message(station_id, message)
+      WS->>WS: broadcast_update(station_id, message)
+      WS-->>UI: on_ws_message(message)
+      UI->>UI: on_ws_message(message)
+      UI->>UI: update_stale_indicator()
+    end
+    opt stale threshold exceeded
+      UI->>UI: update_stale_indicator()
+    end
+  end

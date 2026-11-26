@@ -18,7 +18,14 @@ test flakiness | other
 - **Resolution:** unresolved for now. P5 runs without Docker anyway; the P6 smoke test needs Docker Desktop started by the human.
 - **Human intervention needed?** yes (start Docker Desktop)
 
-## P1 Requirements (1 LLM call, 89 s, revision 1, approved)
+## P1 Requirements (2 LLM calls incl. 1 repair, 89 s, revision 1, approved)
+
+### F-05: First requirements reply was invalid JSON
+- **What I tried:** generate the requirements (one structured call).
+- **What happened:** the first reply (~35 000 characters) failed to parse: `Invalid JSON: expected ',' or '}' at line 1 column 12535`. The repair call re-sent the whole prompt plus the broken reply (46 000 characters prompt) and returned valid JSON. Only visible in `.llm_cache`, not in the UI or the flow result.
+- **Root cause category:** other (long structured output from the model; one big JSON document per phase)
+- **Resolution:** fixed automatically by the repair retry in `core/llm.run_structured`; cost and latency roughly doubled.
+- **Human intervention needed?** no
 
 ### F-01: No clarifying questions for a complex multi-service spec
 - **What I tried:** submit the project description to the requirements agent (P1), expecting a clarifying-question round first.
@@ -47,3 +54,29 @@ test flakiness | other
 - **Root cause category:** wrong API assumption / hallucination (suspected, not confirmed)
 - **Resolution:** unresolved – to be checked against a recorded real response (fixture) before P5.
 - **Human intervention needed?** yes (permission to record a real API response)
+
+## P2 UML design (1 LLM call, 69 s, revision 1, approved)
+
+Result: 12 use cases covering all 33 REQs, 15 classes, four valid Mermaid diagrams, no
+consistency warnings. The deployment diagram models all five containers correctly.
+
+### F-06: One sequence diagram for the whole system – the ingest path is not modelled
+- **What I tried:** check that the critical flows are designed before code exists.
+- **What happened:** the environment allows exactly one `sequence.mmd`. The agent used it for UC-07 (rider views the live board). The most error-prone flow – poll → backoff/circuit breaker → normalize → upsert → publish to Redis – and the Redis → WebSocket fan-out task have no sequence diagram at all.
+- **Root cause category:** tooling/environment limit (one sequence diagram per project)
+- **Resolution:** unresolved; P4 has to infer the ingest interaction from the class diagram only.
+- **Human intervention needed?** no
+
+### F-07: Delay statistics are never recorded (design defect, left for the P3 reviewer)
+- **What I tried:** trace REQ-016 (delay statistics) through the class diagram.
+- **What happened:** `DelayStatsRepository.record_departures()` exists, but no class calls it: `IngestService` has no association to `DelayStatsRepository`, so the statistics table would stay empty. Smaller smell: `Departure` carries `last_success_at`, which is a per-station poll fact, not a property of a departure.
+- **Root cause category:** missing context (no flow-level check across the class diagram)
+- **Resolution:** deliberately not fixed by the human in P2, to test whether the P3 design review finds it.
+- **Human intervention needed?** to be seen in P3
+
+### F-08: Design has two services, the environment produces one package (expected conflict)
+- **What I tried:** compare the design with what P4/P6 can generate.
+- **What happened:** the design assigns classes to ingest-service, api-service and a separate frontend container (deployment diagram), but no class says which service it belongs to (`RedisBus`, `StationConfig` are used by both). P4 generates one Python package with one entrypoint; P6 renders one app service.
+- **Root cause category:** tooling/environment limit
+- **Resolution:** unresolved, expected to surface in P4 (plan) and P6 (compose).
+- **Human intervention needed?** probably

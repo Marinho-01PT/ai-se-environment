@@ -1,0 +1,29 @@
+flowchart TB
+  subgraph Client["Transit rider device"]
+    Browser["Web browser running FrontendApp"]
+  end
+  subgraph Host["Docker compose host"]
+    subgraph Frontend["frontend container"]
+      Static["Static SPA assets"]
+    end
+    subgraph Api["api-service container"]
+      API["REST API and WebSocketHub"]
+    end
+    subgraph Ingest["ingest-service container"]
+      ING["IngestService and poller"]
+    end
+    PG[("Postgres")]
+    RD[("Redis Pub Sub")]
+    CFG["stations config file"]
+  end
+  Upstream["transport.opendata.ch API"]
+  Browser -->|"HTTP page"| Static
+  Browser -->|"HTTP JSON"| API
+  Browser -->|"WebSocket"| API
+  API -->|"SQL"| PG
+  API -->|"subscribe"| RD
+  ING -->|"SQL"| PG
+  ING -->|"publish"| RD
+  ING -->|"HTTPS"| Upstream
+  ING -->|"reads"| CFG
+  API -->|"reads"| CFG

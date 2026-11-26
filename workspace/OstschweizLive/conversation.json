@@ -1,0 +1,22 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "kind": "description",
+      "text": "## Project: \"OstschweizLive\" \u2013 real-time public transport monitor\n\nA multi-service system showing live departures and delays for stations around St. Gallen (e.g. St. Gallen, St. Gallen St. Fiden, Wittenbach, Gossau SG, Rorschach).\n\n## Architecture (docker-compose, all services in one repo)\n\n1. **ingest-service** (Python, async httpx)\n   - Polls https://transport.opendata.ch/v1/stationboard for each configured station every 30s\n   - Respects rate limits: exponential backoff, jitter, circuit breaker when the API fails\n   - Normalizes data (timezones! the API returns ISO timestamps with offsets; delays come from the `prognosis` field and may be null)\n   - Publishes normalized departure events to Redis Pub/Sub and writes snapshots to Postgres\n\n2. **api-service** (Python, FastAPI)\n   - REST: GET /stations, GET /stations/{id}/departures, GET /stats/delays (avg delay per line, per hour, last 24h)\n   - WebSocket: /ws/stations/{id} pushes live updates from Redis to clients\n   - Handles client disconnects and reconnects cleanly\n\n3. **frontend** (single-page app, plain HTML/JS or React \u2013 your choice, justify it)\n   - Station picker, live departure board (auto-updates via WebSocket), delay chart\n   - Shows a clear \"data stale\" indicator if no update arrived for >90s\n\n4. **postgres** + **redis** containers\n\n## Non-trivial design decisions you must make and justify in DESIGN.md\n- How to deduplicate the same journey across polls (what is the identity of a departure?)\n- What happens when the external API is down for 10 minutes (stale data vs. empty board)\n- Data retention / aggregation strategy for delay stats\n- How WebSocket fan-out scales if 1000 clients watch the same station\n\n## Testing\n- Unit tests for normalization (including null prognosis, cancelled trains, midnight rollover, DST)\n- Integration test with a mocked external API (record real responses as fixtures)\n- One end-to-end test: start compose, connect a WebSocket client, assert an update arrives\n- A chaos test: make the mock API return 500s/timeouts and verify the backoff + stale indicator",
+      "phase": "P1",
+      "payload": {},
+      "ts": "2026-11-26T21:00:00+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "requirements",
+      "text": "Requirements revision 1: 33 functional, 9 non-functional, 11 assumptions. See the Requirements tab.",
+      "phase": "P1",
+      "payload": {
+        "revision": 1
+      },
+      "ts": "2026-11-26T21:01:28+00:00"
+    }
+  ]
+}

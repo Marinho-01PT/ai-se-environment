@@ -4,9 +4,9 @@
  * Renders the month grid (REQ-006, REQ-011) and the week time grid (REQ-007),
  * handles previous / next / today navigation (REQ-008), opens the event detail
  * dialog through the REST API (REQ-014) and runs the reminder polling timer
- * (REQ-016). Rendering is batched through DocumentFragments so a month with
- * hundreds of events is drawn in a single pass (NFR-001); only Chrome needs to
- * be supported (NFR-005).
+ * (REQ-016). Month rendering is batched per day bucket so a month with hundreds
+ * of events is drawn quickly (NFR-001); only Chrome needs to be supported
+ * (NFR-005).
  */
 (function () {
   'use strict';
@@ -583,17 +583,33 @@
       grid.appendChild(fragment);
     }
 
+    /**
+     * Draw every occurrence once into every day cell it covers (REQ-006,
+     * REQ-011).
+     *
+     * CR-005: the bucketing pass keeps one bucket per covered day key so a
+     * multi-day event still appears in each of its day cells, but each bucket
+     * then creates its own chips and appends them directly into that bucket's
+     * own day cell. No DocumentFragment is shared across buckets, so no
+     * occurrence can leak into a different day's cell and every chip's click
+     * handler closes over its own event id and its own occurrence date.
+     */
     _render_month_events() {
       const cells = this._month_cells;
       if (!cells) {
         return;
       }
 
+      // Clear each rendered cell's chip containers once before filling so no
+      // previous render leaks into the new one (CR-005).
       cells.forEach((entry) => {
         entry.allday.innerHTML = '';
         entry.events.innerHTML = '';
       });
 
+      // Bucketing pass: day key -> items covered by that day. An occurrence is
+      // added to EVERY day key it covers (REQ-006) and each recurring
+      // occurrence lands on its own date (REQ-011).
       const buckets = new Map();
       this.occurrences.forEach((occurrence) => {
         const span = CalendarPage._occurrence_span(occurrence);
@@ -616,59 +632,25 @@
         }
       });
 
-      const alldayFragment = document.createDocumentFragment();
-      const timedFragment = document.createDocumentFragment();
-      const alldayTargets = [];
-      const timedTargets = [];
-
+      // Fill pass: one iteration over the buckets, each bucket writes only into
+      // its own day cell (CR-005).
       buckets.forEach((items, key) => {
         const entry = cells.get(key);
         if (!entry) {
           return;
         }
         items.forEach((item) => {
-          const chip = this._create_month_event(item.occurrence, item.isStart, key);
-          const isAllDay = Boolean(item.occurrence && item.occurrence.all_day);
-          (isAllDay ? alldayFragment : timedFragment).appendChild(chip);
-          (isAllDay ? alldayTargets : timedTargets).push(entry, isAllDay);
+          const occurrence = item.occurrence;
+          // The chip carries this occurrence's own id and this bucket's own
+          // day key, so clicking it opens exactly this occurrence.
+          const chip = this._create_month_event(occurrence, item.isStart, key);
+          if (occurrence && occurrence.all_day) {
+            entry.allday.appendChild(chip);
+          } else {
+            entry.events.appendChild(chip);
+          }
         });
       });
-
-      // Append once per affected cell so the browser lays out in a single pass.
-      buckets.forEach((items, key) => {
-        const entry = cells.get(key);
-        if (!entry) {
-          return;
-        }
-        const hasAllDay = items.some((item) => Boolean(item.occurrence && item.occurrence.all_day));
-        if (hasAllDay) {
-          entry.allday.appendChild(alldayFragment);
-        }
-        entry.events.appendChild(timedFragment);
-      });
-
-      // The fragments above are moved into the first matching cell; build the
-      // remaining cells content explicitly so every covered day shows a title.
-      buckets.forEach((items, key) => {
-        const entry = cells.get(key);
-        if (!entry) {
-          return;
-        }
-        if (entry.allday.childNodes.length === 0 && entry.events.childNodes.length === 0) {
-          items.forEach((item) => {
-            const chip = this._create_month_event(item.occurrence, item.isStart, key);
-            if (item.occurrence && item.occurrence.all_day) {
-              entry.allday.appendChild(chip);
-            } else {
-              entry.events.appendChild(chip);
-            }
-          });
-        }
-      });
-
-      // Silence unused locals (kept for clarity of the batching step above).
-      void alldayTargets;
-      void timedTargets;
     }
 
     _create_month_event(occurrence, isStart, dateKey) {

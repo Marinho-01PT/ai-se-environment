@@ -1,3 +1,10 @@
+"""Acceptance tests for the calendar views (REQ-006, REQ-007, REQ-008, REQ-011, REQ-016).
+
+The tests exercise the JSON API that feeds the month view, the week view and the
+in-app reminder polling, plus the small number of static-asset regression checks
+that guard the client-side rendering defects (CR-002, CR-003, CR-005).
+"""
+
 from __future__ import annotations
 
 import re
@@ -5,7 +12,6 @@ from datetime import date, datetime
 from pathlib import Path
 
 import calendar_app
-from calendar_app.app import create_app
 
 
 # ---------------------------------------------------------------------------
@@ -85,23 +91,49 @@ def _dates_for_title(events, title: str) -> set[date]:
     }
 
 
-def _static_dir() -> Path:
-    """Directory holding the served static frontend assets."""
-    return Path(calendar_app.__file__).resolve().parent / "static"
+def _project_root() -> Path:
+    """The repository root, i.e. the parent directory of ``tests/``."""
+    return Path(__file__).resolve().parents[1]
+
+
+def _find_static_file(name: str) -> Path:
+    """Locate a static frontend asset by name, wherever the package lives."""
+    root = _project_root()
+    package_dir = Path(calendar_app.__file__).resolve().parent
+
+    candidates = [
+        root / "calendar_app" / "static" / "js" / name,
+        root / "calendar_app" / "static" / name,
+        root / "src" / "calendar_app" / "static" / "js" / name,
+        root / "src" / "calendar_app" / "static" / name,
+        package_dir / "static" / "js" / name,
+        package_dir / "static" / name,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+
+    matches = sorted(root.rglob(name))
+    if matches:
+        return matches[0]
+
+    raise AssertionError(f"unable to locate the static asset {name!r} under {root}")
 
 
 def _read_static_script(name: str) -> str:
     """Return the source of a static JavaScript file shipped with the app."""
-    path = _static_dir() / "js" / name
-    assert path.is_file(), f"missing static script: {path}"
-    return path.read_text(encoding="utf-8")
+    path = _find_static_file(name)
+    source = path.read_text(encoding="utf-8")
+    assert source.strip(), f"empty static script: {path}"
+    return source
 
 
 def _read_static_stylesheet() -> str:
     """Return the source of the static stylesheet shipped with the app."""
-    path = _static_dir() / "styles.css"
-    assert path.is_file(), f"missing static stylesheet: {path}"
-    return path.read_text(encoding="utf-8")
+    path = _find_static_file("styles.css")
+    source = path.read_text(encoding="utf-8")
+    assert source.strip(), f"empty static stylesheet: {path}"
+    return source
 
 
 def _css_rule_bodies(source: str, selector: str) -> list[str]:
@@ -134,7 +166,6 @@ def _extract_method_body(source: str, name: str) -> str:
     """Return the source of the JavaScript method *name* by matching its braces."""
     match = re.search(rf"{re.escape(name)}\s*\([^)]*\)\s*\{{", source)
     assert match is not None, f"{name}() definition not found in calendar_page.js"
-    start = match.start()
     depth = 0
     for index in range(match.end() - 1, len(source)):
         character = source[index]
@@ -143,8 +174,64 @@ def _extract_method_body(source: str, name: str) -> str:
         elif character == "}":
             depth -= 1
             if depth == 0:
-                return source[start : index + 1]
+                return source[match.start() : index + 1]
     raise AssertionError(f"unbalanced braces in {name}()")
+
+
+def _call_arguments(source: str, name_pattern: str) -> list[str]:
+    """Return the raw argument text of every call whose callee matches *name_pattern*."""
+    arguments: list[str] = []
+    for match in re.finditer(name_pattern, source, re.IGNORECASE):
+        index = source.find("(", match.end())
+        if index == -1:
+            continue
+        depth = 0
+        for position in range(index, len(source)):
+            character = source[position]
+            if character == "(":
+                depth += 1
+            elif character == ")":
+                depth -= 1
+                if depth == 0:
+                    arguments.append(source[index + 1 : position])
+                    break
+    return arguments
+
+
+_CLICK_BINDING_PATTERNS = (
+    r"\.addEventListener\(\s*['\"]click['\"]\s*,",
+    r"\.addEventListener\(\s*`click`\s*,",
+    r"\.addEventListener\(\s*['\"]click['\"]",
+    r"addEventListener\(\s*CLICK",
+    r"\.onclick\s*=",
+    r"\.on\(\s*['\"]click['\"]\s*,",
+)
+
+
+def _handler_binding_starts(source: str) -> list[int]:
+    """Return the offsets of every click-handler binding in *source*.
+
+    Any valid way of binding a per-element click handler is accepted; the test
+    only needs to know that the binding exists and where it starts.
+    """
+    starts: set[int] = set()
+    for pattern in _CLICK_BINDING_PATTERNS:
+        for match in re.finditer(pattern, source, re.IGNORECASE):
+            starts.add(match.start())
+    return sorted(starts)
+
+
+_ID_REFERENCE = re.compile(
+    r"\.id\b|\bevent_?id\b|\beventId\b|\boccurrence_?id\b", re.IGNORECASE
+)
+_DAY_REFERENCE = re.compile(
+    r"day_?key|\bdayKey\b|occurrence_?date|cell_?date|date_?key|\bday\b",
+    re.IGNORECASE,
+)
+_DETAIL_CALL = (
+    r"_open_event_details?\b|\bopen_?event_?details?\b|\b_show_event_details?\b"
+    r"|\b_open_details?\b"
+)
 
 
 def _hidden_assignments(normalised_source: str) -> list[tuple[str, str]]:
@@ -160,7 +247,7 @@ def _hidden_assignments(normalised_source: str) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# Month view (REQ-006)
 # ---------------------------------------------------------------------------
 
 
@@ -259,6 +346,11 @@ def test_month_range_excludes_events_outside_the_requested_month(
 
     assert _titles(events) == {"March Event"}
     assert _dates_for_title(events, "March Event") == {date(2025, 3, 15)}
+
+
+# ---------------------------------------------------------------------------
+# Week view (REQ-007)
+# ---------------------------------------------------------------------------
 
 
 def test_week_range_returns_timed_event_with_start_end_and_day(
@@ -361,6 +453,11 @@ def test_week_body_is_not_a_grid_container():
     )
 
 
+# ---------------------------------------------------------------------------
+# Navigation between periods (REQ-008)
+# ---------------------------------------------------------------------------
+
+
 def test_changing_month_range_navigates_to_previous_and_next_month(
     client, event_payload, month_range
 ):
@@ -428,10 +525,12 @@ def test_changing_week_range_navigates_to_previous_and_next_week(
     assert _titles(second_week) == {"Week Two"}
 
 
-def test_current_month_and_week_ranges_are_queryable(
-    client, month_range, week_range
-):
-    """REQ-008: the today control's current month/week ranges are served without error."""
+def test_current_month_and_week_ranges_are_queryable(client, month_range, week_range):
+    """REQ-008: the today control's current month/week ranges are served without error.
+
+    The database is empty for this test, so the result does not depend on which
+    month or week the current date falls into.
+    """
     today = date.today()
 
     month_start, month_end = month_range(today.year, today.month)
@@ -439,6 +538,11 @@ def test_current_month_and_week_ranges_are_queryable(
 
     assert _get_events(client, month_start, month_end) == []
     assert _get_events(client, week_start, week_end) == []
+
+
+# ---------------------------------------------------------------------------
+# Recurring occurrences in the views (REQ-011)
+# ---------------------------------------------------------------------------
 
 
 def test_month_range_shows_each_weekly_occurrence_only_on_its_date(
@@ -465,6 +569,31 @@ def test_month_range_shows_each_weekly_occurrence_only_on_its_date(
     }
 
 
+def test_december_month_range_shows_each_occurrence_of_a_sunday_series_once(
+    client, weekly_count_payload, month_range
+):
+    """REQ-006, REQ-011: a December window holds the 07 and 14 December occurrences once each."""
+    _create_event(
+        client,
+        weekly_count_payload(
+            title="Sunday Series",
+            start="2025-11-30T09:00:00",
+            end="2025-11-30T10:00:00",
+            count=3,
+        ),
+    )
+
+    start, end = month_range(2025, 12)
+    events = _get_events(client, start, end)
+
+    series = [event for event in events if event.get("title") == "Sunday Series"]
+    dates = [_as_date(event["occurrence_date"]) for event in series]
+
+    assert sorted(dates) == [date(2025, 12, 7), date(2025, 12, 14)]
+    assert dates.count(date(2025, 12, 7)) == 1
+    assert dates.count(date(2025, 12, 14)) == 1
+
+
 def test_week_range_shows_weekly_occurrence_in_each_week(
     client, weekly_count_payload, week_range
 ):
@@ -489,9 +618,12 @@ def test_week_range_shows_weekly_occurrence_in_each_week(
     assert _dates_for_title(second_week, "Team Sync") == {date(2025, 3, 17)}
 
 
-def test_day_range_returns_title_and_start_for_reminder_polling(
-    client, event_payload
-):
+# ---------------------------------------------------------------------------
+# Reminder data (REQ-016)
+# ---------------------------------------------------------------------------
+
+
+def test_day_range_returns_title_and_start_for_reminder_polling(client, event_payload):
     """REQ-016: the due occurrence title and start are available for the reminder."""
     _create_event(
         client,
@@ -508,3 +640,121 @@ def test_day_range_returns_title_and_start_for_reminder_polling(
     occurrence = events[0]
     assert occurrence["title"] == "Team Sync"
     assert _as_datetime(occurrence["start"]) == datetime(2030, 1, 7, 10, 0)
+
+
+# ---------------------------------------------------------------------------
+# Month cell rendering regression (CR-005)
+# ---------------------------------------------------------------------------
+
+
+def test_month_view_places_each_occurrence_chip_in_its_own_day_cell():
+    """REQ-006, REQ-011 (CR-005): a month chip is rendered into the cell of its own day."""
+    source = _read_static_script("calendar_page.js")
+    body = _extract_method_body(source, "_render_month_events")
+    assert body.strip(), "_render_month_events() body is empty"
+
+    # (a) no DocumentFragment shared across day buckets: a fragment created once for
+    # several buckets is appended to the first matching cell only and then re-used,
+    # which renders occurrences in the wrong day cells.
+    assert not re.search(r"createDocumentFragment|new\s+DocumentFragment", body), (
+        "CR-005: _render_month_events() must not collect the chips of several day "
+        "buckets in one DocumentFragment; each bucket's chips have to be created and "
+        "appended to that bucket's own day cell."
+    )
+
+    # (b) the per-day bucket structure is still present.
+    bucket_loop = re.search(
+        r"Object\.entries\s*\(\s*buckets\s*\)"
+        r"|for\s*\([^)]*\bof\s+buckets(?:\s*\.\s*(?:entries|keys)\s*\(\s*\))?\s*\)"
+        r"|buckets\s*\.\s*forEach\s*\(",
+        body,
+    )
+    assert bucket_loop is not None, (
+        "CR-005: _render_month_events() must keep its per-day buckets and walk them, "
+        "one bucket per covered day key."
+    )
+    assert re.search(
+        r"buckets\s*\[\s*[A-Za-z_$][\w$]*\s*\]|buckets\s*\.\s*get\s*\(\s*[A-Za-z_$][\w$]*\s*\)",
+        body,
+        re.IGNORECASE,
+    ), (
+        "CR-005: every covered day key must be looked up in the buckets mapping so a "
+        "multi-day event is listed in each covered day cell."
+    )
+    assert re.search(r"\.(?:push|set)\s*\(", body), (
+        "CR-005: every covered day key must still receive its own bucket entry for a "
+        "multi-day event (the occurrence is added to each covered day key)."
+    )
+
+    # (c) the chip is appended into the bucket's own day cell, inside the bucket walk.
+    append_match = re.search(r"\.\s*appendChild\s*\(\s*chip\s*\)", body)
+    assert append_match is not None, (
+        "CR-005: each chip must be appended to the day cell of its own bucket "
+        "(cell.appendChild(chip))."
+    )
+    assert append_match.start() > bucket_loop.start(), (
+        "CR-005: the chip must be appended inside the loop that walks the day buckets, "
+        "so that it lands in the cell of its own day key; "
+        f"bucket loop at {bucket_loop.start()}, appendChild at {append_match.start()}"
+    )
+
+    chip_creation = re.search(
+        r"(?:const|let|var)\s+chip\s*=|createElement\(\s*['\"]div['\"]\s*\)|"
+        r"createElement\(\s*`div`\s*\)",
+        body,
+    )
+    assert chip_creation is not None, (
+        "CR-005: _render_month_events() must create a chip element per occurrence."
+    )
+    assert chip_creation.start() < append_match.start(), (
+        "CR-005: the chip must be created before it is appended into its own day cell."
+    )
+
+    # (d) every chip keeps its own click handling. Either the chip gets its own click
+    # listener (any valid spelling: addEventListener('click', ...), .onclick = ..., a
+    # named handler, ...) or it carries its own identifiers in its dataset and a
+    # delegated click handler elsewhere reads them back.
+    handler_starts = _handler_binding_starts(body)
+    assert _handler_binding_starts(source), (
+        "CR-005: calendar_page.js must bind a click handler for month occurrence chips."
+    )
+
+    dataset_day = re.search(
+        r"\.dataset(?:\.|\s*\[\s*['\"`])(?:day|dayKey|date|occurrenceDate|cellDate)\w*",
+        body,
+        re.IGNORECASE,
+    )
+    dataset_id = re.search(
+        r"\.dataset(?:\.|\s*\[\s*['\"`])(?:eventId|event_id|id|event)\w*",
+        body,
+        re.IGNORECASE,
+    )
+    identity_on_chip = bool(dataset_day and dataset_id)
+
+    assert handler_starts or identity_on_chip, (
+        "CR-005: each month chip must keep its own click handling so that clicking it "
+        "opens the occurrence of that very day cell; found neither a click binding in "
+        "_render_month_events() nor per-chip dataset identifiers."
+    )
+
+    # (e) the handler receives the chip's own event id and its own day key, so clicking
+    # a cell opens that day's occurrence and not another one.
+    handler_windows = [body[start : start + 320] for start in handler_starts]
+    detail_arguments = _call_arguments(body, _DETAIL_CALL)
+
+    carries_own_identity = (
+        identity_on_chip
+        or any(
+            _ID_REFERENCE.search(window) and _DAY_REFERENCE.search(window)
+            for window in handler_windows
+        )
+        or any(
+            _ID_REFERENCE.search(argument) and _DAY_REFERENCE.search(argument)
+            for argument in detail_arguments
+        )
+    )
+    assert carries_own_identity, (
+        "CR-005: a month chip's click handler must close over the occurrence's own "
+        "event id and its own day key (e.g. _open_event_details(event.id, dayKey)); "
+        f"handler bindings: {handler_starts}, detail calls: {detail_arguments!r}"
+    )

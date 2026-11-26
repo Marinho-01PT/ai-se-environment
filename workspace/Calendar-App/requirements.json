@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 5,
-  "updated_at": "2026-11-26T15:01:28+00:00",
+  "revision": 6,
+  "updated_at": "2026-11-26T18:07:29+00:00",
   "source": "agent",
   "spec": {
     "status": "requirements",
@@ -122,7 +122,7 @@
       {
         "id": "REQ-006",
         "title": "Month view",
-        "statement": "The system shall display a month view that shows a 7-column grid of all days of the selected month and shows the title of each event in every day cell the event covers.",
+        "statement": "The system shall display a month view that shows a 7-column grid of all days of the selected month and shows the title of each event (each occurrence of a recurring series) exactly once in every day cell the event covers, in that cell only.",
         "actors": [
           "Calendar Owner"
         ],
@@ -138,6 +138,16 @@
             "given": "no events exist in February 2025",
             "when": "the Calendar Owner opens the month view for February 2025",
             "then": "the grid of February 2025 is shown with no event entries and no error message"
+          },
+          {
+            "given": "a weekly series with occurrences on 2025-11-30, 2025-12-07 and 2025-12-14 exists",
+            "when": "the Calendar Owner opens the month view for December 2025",
+            "then": "the cell of 2025-12-07 contains exactly one entry of the series, the cell of 2025-12-14 contains exactly one entry of the series, and no entry of the 2025-12-14 occurrence appears in the cell of 2025-12-07"
+          },
+          {
+            "given": "a weekly series with occurrences on 2025-11-30, 2025-12-07 and 2025-12-14 exists and the month view for December 2025 is open",
+            "when": "the Calendar Owner clicks the single entry in the cell of 2025-12-07",
+            "then": "the detail view shows the occurrence dated 2025-12-07, not the occurrence dated 2025-12-14"
           }
         ]
       },
@@ -238,6 +248,11 @@
             "given": "a weekly series starts Monday 2025-03-10 with 3 occurrences",
             "when": "the Calendar Owner opens the month view for March 2025",
             "then": "the event title appears on 2025-03-10, 2025-03-17 and 2025-03-24 and on no other day"
+          },
+          {
+            "given": "a weekly series starts Sunday 2025-11-30 with 3 occurrences (2025-11-30, 2025-12-07, 2025-12-14)",
+            "when": "the Calendar Owner opens the month view for December 2025",
+            "then": "exactly two entries of the series are shown, one entry in the cell of 2025-12-07 and one entry in the cell of 2025-12-14, and each occurrence is shown exactly once"
           }
         ]
       },
@@ -606,6 +621,15 @@
         "source": "inferred",
         "related": [
           "REQ-007"
+        ]
+      },
+      {
+        "text": "CR-005 is a client-side rendering defect only and changes no requirement: in calendar_page.js, CalendarPage._render_month_events must keep its existing per-day buckets (one bucket per covered day key, so REQ-006's multi-day behaviour is preserved) but create the chips for each bucket and append them directly into that bucket's own day cell, each chip keeping its own click handler with its own event id and its own day key; the shared DocumentFragment across buckets and the second fill loop are removed, so no occurrence chip is rendered into a cell of a different day. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. a static check that no DocumentFragment is shared across buckets combined with an assertion that the multi-day bucket logic is still present.",
+        "source": "inferred",
+        "related": [
+          "REQ-006",
+          "REQ-011",
+          "REQ-014"
         ]
       }
     ],

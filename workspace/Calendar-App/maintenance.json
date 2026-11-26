@@ -216,6 +216,217 @@
       ],
       "new_req_ids": [],
       "result": "tests: 226 passed; start check passed"
+    },
+    {
+      "id": "CR-004",
+      "request": "Bug report (corrective, REQ-006/REQ-011 Month view): occurrences are shown twice in the\nmonth view. Example: weekly series on 30 Nov, 7 Dec, 14 Dec; in December the 7 Dec cell\nshows two entries (its own and the 14 Dec one), so clicking the second one edits the\nwrong occurrence. Code defect only: do NOT change requirements or design.\nRoot cause: CalendarPage._render_month_events in calendar_page.js puts the chips of ALL\ndays into one shared DocumentFragment and appends it to the first matching cell, then\nfills the remaining cells again.\nFix only calendar_page.js: append each chip directly to the cell of its own date key\n(remove the shared fragments and the second fill loop), so every occurrence appears\nexactly once, in its own day cell.\nAdd one regression test in tests/test_calendar_views.py that fails today and passes\nafter the fix.",
+      "created_at": "2026-11-26T15:19:21+00:00",
+      "status": "discarded",
+      "analysis": {
+        "summary": "This is a purely corrective frontend defect fix for the month view: CalendarPage._render_month_events builds one shared DocumentFragment for all day chips and appends it to the first matching cell, then re-fills the remaining cells, so occurrences appear twice and the duplicated chip edits the wrong occurrence. Only calendar_app/static/js/calendar_page.js is changed (one chip per occurrence appended directly to its own day cell, single pass, no shared fragments, no second fill loop) plus one regression test in tests/test_calendar_views.py. Requirements, use cases and design stay as they are because REQ-006/REQ-011 already describe the correct behaviour.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-011",
+            "description": "No textual requirement change (defect fix only, CR is corrective): REQ-011 stays \"The system shall show every occurrence of a weekly recurring series in the month view and the week view at the occurrence's date and time.\" This entry only records that the implementation in CalendarPage._render_month_events must be brought back in line with the existing wording, i.e. each occurrence is rendered exactly once in the day cell of its own date."
+          }
+        ],
+        "design_changes": "None. No use case, class, attribute, method signature, endpoint, data model or diagram changes: REQ-006/REQ-011 and UC-04 already describe the correct month-view behaviour (each event/occurrence title shown in every day cell it covers, each occurrence at its own date). The fix is confined to the body of the existing private method CalendarPage._render_month_events in calendar_app/static/js/calendar_page.js; its signature, inputs (occurrences from /api/events) and outputs (day cells with chip elements and the existing click handler that opens the detail view) are unchanged. The design summary/Revision 10 stays as is.",
+        "affected_classes": [
+          "CalendarPage"
+        ],
+        "code_files": [
+          {
+            "path": "calendar_app/static/js/calendar_page.js",
+            "reason": "CalendarPage._render_month_events aggregates the chips of all days into one shared DocumentFragment, appends that fragment to the first matching day cell and then fills the remaining cells in a second loop, so every occurrence after the first is rendered twice and the duplicate chip carries the wrong occurrence context (editing opens the wrong occurrence). Violates REQ-006/REQ-011.",
+            "instructions": "Rewrite only _render_month_events; keep the method name, its parameters and the rest of CalendarPage untouched. (1) Build the 7-column month grid as today and keep a lookup from date key (YYYY-MM-DD, same key format the grid already uses) to the created day-cell element for all cells of the rendered month, including leading/trailing cells of adjacent months. (2) Delete the shared DocumentFragment variable(s) used to collect chips and delete the complete second loop that re-fills the remaining cells (the loop after the fragment append). (3) Iterate the occurrences exactly once, in a single pass: for each occurrence create its chip element (title, time label, no time label for all-day) as today, attach the existing click handler bound to that occurrence's own event id and occurrence_date (capture them per iteration, e.g. via a local const or a closure/IIFE - do not rely on a shared loop variable), and append the chip directly with cellsByDateKey[occurrence.date].appendChild(chip) (or the equivalent children/element append the file uses). (4) If a date key has no matching cell (out of the rendered grid) skip that occurrence instead of falling back to another cell. (5) Make sure no chip is ever appended to more than one cell and that the first matching cell is no longer used as a container for other days' chips; a day cell with n occurrences must end up with exactly n chips. (6) Leave the empty-cell/placeholder handling, grid construction, headers and week-view rendering unchanged."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "REQ-006/REQ-011 currently have no regression test that catches duplicated month-view rendering; the bug is only visible in the rendered day cells.",
+            "instructions": "Add one regression test (e.g. test_month_view_renders_each_weekly_occurrence_once) using the module's existing fixtures/helpers: create a weekly recurring series starting 30 Nov (e.g. 2024-11-30, weekly, count or until covering 30 Nov / 7 Dec / 14 Dec), open the December month view, and assert on the rendered day cells that the 7 Dec cell contains exactly one chip for that series (its own 7 Dec occurrence) and the 14 Dec cell contains exactly one chip, i.e. three occurrences produce exactly three chips overall, with no cell holding a chip of another date. Additionally assert the selection/edit context of the chip in the 7 Dec cell resolves to the occurrence date 2024-12-07 (not 2024-12-14) so the wrong-occurrence edit is covered. The test must fail on the current implementation (7 Dec cell holding two chips / wrong occurrence_date) and pass after the _render_month_events fix; keep the existing tests in the file unchanged."
+          }
+        ],
+        "risks": [
+          "A chip appended to the wrong cell if the date-key format used for the lookup differs from the occurrence date format returned by /api/events (e.g. ISO date-time vs YYYY-MM-DD); existing rendering must keep the same key normalisation.",
+          "Click handlers bound to a shared loop variable would keep opening the wrong occurrence (or the last one) after the refactor - bind event_id and occurrence_date per occurrence.",
+          "Occurrences whose date falls outside the rendered grid (leading/trailing cells or navigation to another month) could be dropped silently; verify month navigation re-render and boundary days still behave as before.",
+          "Removing the second fill loop could leave day cells that previously received chips (via the shared fragment) empty if the fragment was also responsible for other markup (e.g. empty-cell placeholders or '+n more' indicators) - check that no unrelated element was appended through it.",
+          "Existing month-view assertions in tests/test_calendar_views.py that relied on the duplicated markup (chip counts, DOM structure) may need their expectations reviewed; only the new regression test should be added, existing expectations must stay valid.",
+          "NFR-001 render budget: rebuilding cells in a single pass is faster, but ensure the fix does not introduce per-occurrence DOM queries over the whole grid (use the date-key map).",
+          "No backend, API payload, database or data-migration impact: persisted events and exceptions are untouched, so no data risk."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "design",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "code",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "tests",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "verify",
+          "status": "pending",
+          "detail": ""
+        }
+      ],
+      "new_req_ids": [],
+      "result": ""
+    },
+    {
+      "id": "CR-005",
+      "request": "Bug report (corrective, REQ-006/REQ-011 Month view): occurrences are shown twice in the\nmonth view. Example: weekly series on 30 Nov, 7 Dec, 14 Dec; in December the 7 Dec cell\nshows two entries (its own and the 14 Dec one), so clicking the second one edits the\nwrong occurrence. Code defect only: do NOT change requirements or design.\nRoot cause: CalendarPage._render_month_events in calendar_page.js puts the chips of ALL\ndays into one shared DocumentFragment and appends it to the first matching cell, then\nfills the remaining cells again.\nFix only calendar_page.js: keep the existing buckets (one bucket per covered day key,\nso a multi-day event still appears in EVERY day cell it covers, as REQ-006 requires),\nbut for each bucket create the chips and append them directly to that bucket's own\ncell. Remove the shared fragments and the second fill loop. Each chip keeps the click\nhandler with its own event id and its own day key.\nAdd one regression test in tests/test_calendar_views.py that fails today and passes\nafter the fix (static check: no DocumentFragment shared across buckets, and the\nmulti-day bucket logic is still present).",
+      "created_at": "2026-11-26T15:22:44+00:00",
+      "status": "failed",
+      "analysis": {
+        "summary": "Corrective bug fix for REQ-006/REQ-011 in the month view: CalendarPage._render_month_events builds one chip bucket per covered day but then dumps all chips into a shared DocumentFragment that is appended to the first matching cell and re-fills the remaining cells, so occurrences appear twice and the second chip of a cell carries the wrong occurrence. The fix is confined to calendar_page.js (per-bucket rendering directly into the bucket's own day cell) plus one static regression test in tests/test_calendar_views.py; no requirement text, use case, class, method signature, endpoint or diagram changes.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-006",
+            "description": "No textual or behavioural change to the requirement. Restated only to make the existing intent unambiguous for the regression test: the month view shall display a 7-column grid of all days of the selected month and shall show the title of each event (occurrence) exactly once in every day cell the event covers, in that cell only — this is the behaviour REQ-006 already requires, so the defect (a 14 Dec occurrence chip rendered inside the 7 Dec cell) is a code bug, not a requirement change."
+          }
+        ],
+        "design_changes": "None. CalendarPage keeps the same responsibility and public behaviour (REQ-006/REQ-011); only the body of the existing private method CalendarPage._render_month_events is corrected: the per-day buckets stay (one bucket per covered day key so a multi-day event still appears in EVERY day cell it covers), but each bucket's chips are created and appended directly into that bucket's own day cell instead of into a shared DocumentFragment; the shared fragments and the second fill loop are removed. Each chip keeps its own click handler closing over its own event id and its own day key (occurrence_date). No use cases, classes, attributes, method signatures, API endpoints, models or diagrams change.",
+        "affected_classes": [
+          "CalendarPage"
+        ],
+        "code_files": [
+          {
+            "path": "calendar_app/static/js/calendar_page.js",
+            "reason": "Defect in CalendarPage._render_month_events: all day buckets share one DocumentFragment that is appended to the first matching cell and then re-filled, duplicating occurrences and binding the wrong occurrence to a chip.",
+            "instructions": "Rewrite only the body of _render_month_events(). (1) Keep the existing bucketing pass unchanged: build a map dayKey -> array of occurrences, adding each occurrence to EVERY day key it covers (same multi-day / multi-day-span logic as today) so REQ-006 (a multi-day event appears in every covered day cell) and REQ-011 (every recurring occurrence is shown on its own date) still hold. (2) Delete every shared DocumentFragment (the single fragment that is created once and appended to the first matching cell) and delete the second fill loop that re-populates the remaining cells. (3) Iterate the buckets once: for each dayKey look up that bucket's own cell element in the month grid (the element previously used as the bucket target; skip the bucket if the day is not part of the rendered month grid, as today); for each occurrence in the bucket create a fresh chip element via the existing chip-building code (same classes/content: title, all-day vs. time label as today), attach the existing click handler with this occurrence's own event id and this occurrence's own day key (occurrence_date) so selecting it opens/edits exactly that occurrence, and append the chip directly to that bucket's own cell (optionally through a throwaway per-bucket fragment or container, but never a fragment shared across buckets). (4) Clear each rendered cell's chip container once before filling so no previous render leaks into the new one. Do not change week-view rendering, navigation, reminder polling, the API calls or any DOM id/class used by styles.css or by other modules."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "Add one regression test that fails on the current shared-fragment implementation and passes after the fix, covering REQ-006/REQ-011 month view occurrence placement.",
+            "instructions": "Add a single new static test (same style as the existing calendar-view static checks) that reads calendar_app/static/js/calendar_page.js and asserts: (a) the body of _render_month_events no longer creates/appends one fragment shared across buckets — e.g. no DocumentFragment (or createDocumentFragment) variable declared outside the per-day-key loop and reused inside it, and no second fill loop appending the same chips to other cells; (b) each chip is appended inside the per-bucket loop to that bucket's own cell (assert the append call appears inside the loop that iterates the day buckets / that the fragment or container is created inside that loop); (c) the multi-day bucket logic is still present (the code still adds an occurrence to every covered day key, e.g. the day-iteration/coverage loop is still there, and one bucket per covered day key exists). Also assert the click handler still closes over the occurrence's own event id and its own day key. The test must fail on the current code (shared fragment appended to the first matching cell plus the second fill loop) and pass after the fix; do not weaken or duplicate existing month/week/navigation/reminder assertions in this file."
+          }
+        ],
+        "risks": [
+          "If the bucket clearing is dropped, chips accumulate across re-renders (navigating months, creating/editing events) and the duplicate-entry symptom reappears in a different form.",
+          "A too-aggressive cleanup could collapse the per-day buckets to a single chip, breaking REQ-006 for multi-day events, which must still appear in every day cell they cover.",
+          "Chip click handlers must keep their own event id AND their own day key (occurrence_date); otherwise selecting a recurring occurrence edits/deletes the whole series or the wrong occurrence (REQ-012, REQ-014).",
+          "The regression test is a static source check, so it can break on harmless refactors of calendar_page.js (renaming locals, switching to a template helper); keep the assertions on structure (per-bucket append, no shared fragment, multi-day bucketing) rather than exact formatting.",
+          "DOM/class changes would break styles.css month-grid rules or the week view; no markup or style changes should be introduced by this fix.",
+          "Month rendering must stay linear in the number of covered day/occurrence pairs so NFR-001 (month view with 500 events within 1 second) is not degraded by the extra per-bucket DOM work."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "done",
+          "detail": "requirements revision 6"
+        },
+        {
+          "name": "design",
+          "status": "done",
+          "detail": "design revision 12"
+        },
+        {
+          "name": "code",
+          "status": "done",
+          "detail": "1 code file(s)"
+        },
+        {
+          "name": "tests",
+          "status": "done",
+          "detail": "1 test file(s)"
+        },
+        {
+          "name": "verify",
+          "status": "failed",
+          "detail": "tests: 227 passed, 1 failed; start check passed"
+        }
+      ],
+      "new_req_ids": [],
+      "result": "tests: 227 passed, 1 failed; start check passed"
+    },
+    {
+      "id": "CR-006",
+      "request": "Follow-up to CR-005 (test defect, not a code defect): the code change in\ncalendar_page.js is correct. The new test\ntest_month_view_places_each_occurrence_chip_in_its_own_day_cell fails only because it\nlooks for the click binding / dataset ids inside _render_month_events(), but they live\nin the helper _create_month_event() (chip.dataset.eventId, chip.dataset.date and\nchip.addEventListener('click', ...) calling select_event with its own dateKey).\nFix only tests/test_calendar_views.py: make that assertion check _create_month_event()\nfor the per-chip identity/click binding, and check that _render_month_events() calls\n_create_month_event(occurrence, ..., key) with the bucket's own key.\nDo NOT change calendar_page.js, requirements or design.",
+      "created_at": "2026-11-26T18:15:18+00:00",
+      "status": "analysed",
+      "analysis": {
+        "summary": "CR-006 is a test-only defect fix: the production code in calendar_page.js, the requirements and the design are correct and stay untouched. Only tests/test_calendar_views.py changes: the per-chip identity/click binding is asserted against the _create_month_event() helper, and _render_month_events() is asserted to call that helper with the per-day bucket's own key. No use case, class, method signature, endpoint, payload or model changes.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-006",
+            "description": "No behavioural change to the requirement (the month view still shows each event/occurrence title exactly once in every day cell it covers, in that cell only). The entry records only the traceability clarification from CR-006: the acceptance test for REQ-006 verifies chip identity and click binding inside the _create_month_event() helper and verifies that _render_month_events() calls that helper with the per-day bucket's own key, instead of looking for those bindings inside _render_month_events() itself."
+          }
+        ],
+        "design_changes": "None. Revision 11 stands as-is: no use case, class, attribute, method signature, diagram, endpoint or payload changes. CalendarPage keeps the existing private helper _create_month_event(occurrence, ..., key) (which sets chip.dataset.eventId, chip.dataset.date and chip.addEventListener('click', ...) delegating to select_event with the chip's own dateKey) and _render_month_events(), which buckets occurrences by day, calls _create_month_event(occurrence, ..., key) with each bucket's own key and appends the resulting chips directly into that bucket's day cell. Only the test's expectations (where to look for the bindings, and that the helper receives the bucket key) are corrected; design artefacts and traceability matrix rows stay unchanged.",
+        "affected_classes": [],
+        "code_files": [
+          {
+            "path": "calendar_app/static/js/calendar_page.js",
+            "reason": "Named only to confirm scope of CR-006: this is the production file that implements REQ-006/REQ-011 rendering and the file the corrected test inspects. Its current code is already correct, so it is listed as verified-not-modified, not as a change target.",
+            "instructions": "Do NOT modify this file. Verification only: confirm CalendarPage._create_month_event(occurrence, ..., key) still sets chip.dataset.eventId from the occurrence's event id, sets chip.dataset.date from the occurrence date, and registers chip.addEventListener('click', ...) whose handler calls select_event with the chip's own dateKey; and confirm CalendarPage._render_month_events() still buckets occurrences per day and calls _create_month_event(occurrence, ..., key) with each bucket's own key, appending the returned chips into that bucket's own day cell (no shared DocumentFragment appended once). If these hold, no edit is made and the defect is fixed purely in tests/test_calendar_views.py."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_calendar_views.py",
+            "reason": "Test defect from CR-005: test_month_view_places_each_occurrence_chip_in_its_own_day_cell looks for the click binding and dataset ids inside _render_month_events(), but they are created in the helper _create_month_event(). The assertions must target the helper for per-chip identity/click wiring and target _render_month_events() only for delegating with the bucket's own key.",
+            "instructions": "Change only this test file (no production code, requirements or design edits). (1) Reuse the file's existing mechanism for loading calendar_app/static/js/calendar_page.js as source text. (2) Extract the body of _create_month_event() with a tolerant brace-matching scan (find the method name, then match braces) or a regex like r'_create_month_event\\s*\\([^)]*\\)\\s*\\{(?P<body>.*?)\\n\\s{2,}\\}' with re.S, assert the extracted body is non-empty, and assert against THAT body only: 'chip.dataset.eventId' is assigned from the occurrence's event id, 'chip.dataset.date' is assigned from the occurrence date, and addEventListener('click', ...) exists and its handler calls select_event with the chip's own date key (e.g. r\"addEventListener\\(\\s*['\\\"]click['\\\"]\" plus r'select_event\\s*\\([^)]*dateKey'). (3) Separately extract the body of _render_month_events(), assert it is non-empty, and assert it buckets occurrences per day and calls the helper with the bucket's own key, e.g. r'_create_month_event\\s*\\(\\s*occurrence\\s*,\\s*[^)]*\\bkey\\b[^)]*\\)' located inside the loop over the bucketed entries, and that the produced chips are appended to that bucket's own day cell (appendChild of the bucket cell/element) rather than to a single shared fragment appended once. (4) Remove the now-incorrect expectations that dataset.eventId / dataset.date / addEventListener appear inside _render_month_events(), and keep the assertions anchored to the extracted method bodies (re.search with re.S on the slices), not whole-file substring checks. (5) Keep the existing DOM-or-structure assertion that each occurrence title appears exactly once in each covered day cell (REQ-006/REQ-011) so the test still fails if _render_month_events() stops delegating per bucket or a chip is wired with the wrong date; do not add unrelated new tests."
+          }
+        ],
+        "risks": [
+          "Source-text assertions are brittle: a harmless refactor of _create_month_event() or _render_month_events() (renaming the key variable, moving addEventListener, reordering dataset assignments) can break the test although rendering is correct; keep the regexes tolerant of whitespace and identifier names.",
+          "If the assertion is loosened to a whole-file substring search instead of the extracted helper body, the regression guard is lost and a chip wired to the wrong day or a shared-fragment regression could pass again.",
+          "If the method-body extraction silently matches nothing, assertions on an empty string could pass vacuously; assert each extracted body is non-empty first.",
+          "The requirement_changes entry exists only to satisfy the schema contract; it must not be read as a behavioural change to REQ-006, or downstream traceability will show a spurious requirement diff.",
+          "calendar_page.js is listed for verification only; any temptation to 'fix' it would duplicate or contradict the already-correct CR-005 change and could reintroduce the rendering defect."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "design",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "code",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "tests",
+          "status": "pending",
+          "detail": ""
+        },
+        {
+          "name": "verify",
+          "status": "pending",
+          "detail": ""
+        }
+      ],
+      "new_req_ids": [],
+      "result": ""
     }
   ],
   "drift": [
@@ -319,7 +530,7 @@
       "resolution": "open"
     }
   ],
-  "drift_checked_at": "2026-11-26T15:03:22+00:00",
-  "drift_fingerprint": "1bda8cfd1169fa05f94978fe0c4a754ec158e95ad2e80dfe3016fe8ae61a15d9",
-  "updated_at": "2026-11-26T15:03:22+00:00"
+  "drift_checked_at": "2026-11-26T18:13:06+00:00",
+  "drift_fingerprint": "6df50c9fc5df8afbd8c167514dbdccaa11badb5395670e9b1c5456b1a82242e6",
+  "updated_at": "2026-11-26T18:15:18+00:00"
 }

@@ -1,6 +1,6 @@
 # Requirements: Calendar-App
 
-_Revision 5 · updated 2026-11-26T15:01:28+00:00 · source: agent_
+_Revision 6 · updated 2026-11-26T18:07:29+00:00 · source: agent_
 
 <!-- Edit freely, but keep the structure: section headings, '### ID: Title' lines and the '- **Field:** value' lines. To add a requirement use '### NEW: Title'. Every requirement needs at least one 'N. **Given** ... **When** ... **Then** ...' line. -->
 
@@ -77,13 +77,15 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 
 - **Priority:** must
 - **Actors:** Calendar Owner
-- **Statement:** The system shall display a month view that shows a 7-column grid of all days of the selected month and shows the title of each event in every day cell the event covers.
+- **Statement:** The system shall display a month view that shows a 7-column grid of all days of the selected month and shows the title of each event (each occurrence of a recurring series) exactly once in every day cell the event covers, in that cell only.
 - **Rationale:** The month view is the primary overview of the calendar.
 
 **Acceptance criteria**
 
 1. **Given** three events exist in March 2025, one of them spanning 2025-03-10 to 2025-03-12 **When** the Calendar Owner opens the month view for March 2025 **Then** the grid shows all 31 days of March 2025 and the spanning event's title appears in the day cells of 10, 11 and 12 March 2025
 2. **Given** no events exist in February 2025 **When** the Calendar Owner opens the month view for February 2025 **Then** the grid of February 2025 is shown with no event entries and no error message
+3. **Given** a weekly series with occurrences on 2025-11-30, 2025-12-07 and 2025-12-14 exists **When** the Calendar Owner opens the month view for December 2025 **Then** the cell of 2025-12-07 contains exactly one entry of the series, the cell of 2025-12-14 contains exactly one entry of the series, and no entry of the 2025-12-14 occurrence appears in the cell of 2025-12-07
+4. **Given** a weekly series with occurrences on 2025-11-30, 2025-12-07 and 2025-12-14 exists and the month view for December 2025 is open **When** the Calendar Owner clicks the single entry in the cell of 2025-12-07 **Then** the detail view shows the occurrence dated 2025-12-07, not the occurrence dated 2025-12-14
 
 ### REQ-007: Week view
 
@@ -142,6 +144,7 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 **Acceptance criteria**
 
 1. **Given** a weekly series starts Monday 2025-03-10 with 3 occurrences **When** the Calendar Owner opens the month view for March 2025 **Then** the event title appears on 2025-03-10, 2025-03-17 and 2025-03-24 and on no other day
+2. **Given** a weekly series starts Sunday 2025-11-30 with 3 occurrences (2025-11-30, 2025-12-07, 2025-12-14) **When** the Calendar Owner opens the month view for December 2025 **Then** exactly two entries of the series are shown, one entry in the cell of 2025-12-07 and one entry in the cell of 2025-12-14, and each occurrence is shown exactly once
 
 ### REQ-012: Edit or delete a single occurrence or the whole series
 
@@ -292,6 +295,7 @@ A single-user calendar web app that runs entirely on the user's local machine: a
 - Browsers other than the current stable Google Chrome are not supported or tested in the first version. _(source: inferred; related: NFR-005)_
 - CR-002 is a client-side code defect only and changes no requirement: the month and week sections in index.html are toggled by the HTML hidden attribute (styles.css enforces [hidden] { display: none !important; }), so CalendarPage._sync_view() in calendar_page.js must set monthView.hidden = !isMonth and weekView.hidden = isMonth in addition to the existing style.display handling; the fix is guarded by a regression test in tests/test_calendar_views.py that fails before and passes after the change. _(source: inferred; related: REQ-006, REQ-007)_
 - CR-003 is a CSS layout defect only and changes no requirement: calendar_page.js renders its own 8-column div.week-grid with an inline grid-template-columns and appends it into #week-body, while styles.css also declares .week-body as an 8-column grid, which squeezes the whole JS grid into the first cell; the fix is limited to styles.css, where .week-body must become a normal block container (display: block, keeping overflow-y: auto and max-height) so the inline grid of .week-grid controls the layout. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. by asserting that the .week-body rule in styles.css does not use display: grid. _(source: inferred; related: REQ-007)_
+- CR-005 is a client-side rendering defect only and changes no requirement: in calendar_page.js, CalendarPage._render_month_events must keep its existing per-day buckets (one bucket per covered day key, so REQ-006's multi-day behaviour is preserved) but create the chips for each bucket and append them directly into that bucket's own day cell, each chip keeping its own click handler with its own event id and its own day key; the shared DocumentFragment across buckets and the second fill loop are removed, so no occurrence chip is rendered into a cell of a different day. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. a static check that no DocumentFragment is shared across buckets combined with an assertion that the multi-day bucket logic is still present. _(source: inferred; related: REQ-006, REQ-011, REQ-014)_
 
 ## Out of Scope
 

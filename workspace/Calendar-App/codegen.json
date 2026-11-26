@@ -338,8 +338,8 @@
       }
     ]
   },
-  "design_revision": 11,
-  "requirements_revision": 5,
+  "design_revision": 12,
+  "requirements_revision": 6,
   "files": [
     {
       "path": "calendar_app/domain/errors.py",
@@ -428,8 +428,8 @@
     {
       "path": "calendar_app/static/js/calendar_page.js",
       "status": "edited",
-      "sha256": "701df1421de2b451d2ff9230cdce994faf0b1deb81fc384417b5f04dbe6f938b",
-      "updated_at": "2026-11-26T14:56:13+00:00"
+      "sha256": "ed0fb2f06fb9f051a507ccb388f8f1a9c940f914f0b7792feffd0355999047da",
+      "updated_at": "2026-11-26T18:08:54+00:00"
     },
     {
       "path": "calendar_app/static/js/event_form_dialog.js",
@@ -457,5 +457,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-26T15:02:31+00:00"
+  "updated_at": "2026-11-26T18:08:54+00:00"
 }

@@ -34,16 +34,16 @@
   "edited": [],
   "smoke": null,
   "start_check": {
-    "at": "2026-11-26T18:13:06+00:00",
+    "at": "2026-11-26T18:26:04+00:00",
     "ok": true,
     "stage": "done",
     "message": "`python -m calendar_app` started and GET / answered 200.",
     "status_code": 200,
-    "duration": 0.5417869999073446,
+    "duration": 0.5215000002644956,
     "build_output": "",
-    "logs": "Calendar app listening on http://0.0.0.0:49810 (database: /var/folders/nr/v5m21pks103fpq8ld3fn_0y80000gn/T/aise-start-e2_p9t7v/calendar.db)\n * Serving Flask app 'calendar_app.api.api_server'\n * Debug mode: off\n\u001b[31m\u001b[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.\u001b[0m\n * Running on all addresses (0.0.0.0)\n * Running on http://127.0.0.1:49810\n * Running on http://192.168.178.34:49810\n\u001b[33mPress CTRL+C to quit\u001b[0m\n127.0.0.1 - - [26/Nov/2026 19:13:06] \"GET / HTTP/1.1\" 200 -\n",
-    "fingerprint": "14a9a5f252d523d1b6da0ea00251bc58c495babf5ea26c78eb71801c5dcac246"
+    "logs": "Calendar app listening on http://0.0.0.0:50233 (database: /var/folders/nr/v5m21pks103fpq8ld3fn_0y80000gn/T/aise-start-glde0bq0/calendar.db)\n * Serving Flask app 'calendar_app.api.api_server'\n * Debug mode: off\n\u001b[31m\u001b[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.\u001b[0m\n * Running on all addresses (0.0.0.0)\n * Running on http://127.0.0.1:50233\n * Running on http://192.168.178.34:50233\n\u001b[33mPress CTRL+C to quit\u001b[0m\n127.0.0.1 - - [26/Nov/2026 19:26:04] \"GET / HTTP/1.1\" 200 -\n",
+    "fingerprint": "9671d7e2caaba5a0f3f0e1e73aa7958f90856d04cf1c2164dd7ebcd1a606faa0"
   },
   "fixes": [],
-  "updated_at": "2026-11-26T18:13:06+00:00"
+  "updated_at": "2026-11-26T18:26:04+00:00"
 }

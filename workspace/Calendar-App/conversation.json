@@ -777,6 +777,94 @@
         "change": "CR-006"
       },
       "ts": "2026-11-26T18:15:18+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 227 passed, 1 failed in 2.2 s. Use 'Auto-fix' or fix files in the Tests tab.",
+      "phase": "P5",
+      "payload": {
+        "passed": 227,
+        "failed": 1,
+        "errors": 0
+      },
+      "ts": "2026-11-26T18:23:32+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "fix",
+      "text": "Fix round 1: The single failure comes from the test's regular expression, not from the application code. In tests/test_calendar_views.py the assertion searches the _create_month_event() source with r'select_event\\s*\\([^)]*key', but calendar_page.js calls this.select_event(Number(occurrence.event_id), dateKey); the [^)]* segment stops at the ')' of Number(...) and can never reach 'key', so re.search returns None even though the handler does bind the chip's own date key. calendar_page.js already satisfies REQ-006/CR-005 (chip.dataset.eventId, chip.dataset.date, per-chip click handler with dateKey) and, per CR-006, must not change; only the test assertion is wrong. Changed `tests/test_calendar_views.py` (test). Tests: 227 passed, 1 failed \u2192 228 passed.",
+      "phase": "P5",
+      "payload": {
+        "round": 1
+      },
+      "ts": "2026-11-26T18:24:03+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "smoke",
+      "text": "\u2705 Start check: `python -m calendar_app` started and GET / answered 200.",
+      "phase": "P6",
+      "payload": {
+        "ok": true,
+        "stage": "done"
+      },
+      "ts": "2026-11-26T18:24:04+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "change",
+      "text": "\u2705 CR-006 applied: requirements: requirements revision 7; design: design revision 13; code: 1 code file(s); tests: 1 test file(s); verify: tests: 228 passed; start check passed",
+      "phase": "P7",
+      "payload": {
+        "change": "CR-006",
+        "status": "applied"
+      },
+      "ts": "2026-11-26T18:24:04+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 228 passed in 2.2 s.",
+      "phase": "P5",
+      "payload": {
+        "passed": 228,
+        "failed": 0,
+        "errors": 0
+      },
+      "ts": "2026-11-26T18:26:04+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "smoke",
+      "text": "\u2705 Start check: `python -m calendar_app` started and GET / answered 200.",
+      "phase": "P6",
+      "payload": {
+        "ok": true,
+        "stage": "done"
+      },
+      "ts": "2026-11-26T18:26:04+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "change",
+      "text": "\u2705 CR-005 applied: requirements: requirements revision 6; design: design revision 12; code: 1 code file(s); tests: 1 test file(s); verify: tests: 228 passed; start check passed",
+      "phase": "P7",
+      "payload": {
+        "change": "CR-005",
+        "status": "applied"
+      },
+      "ts": "2026-11-26T18:26:04+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "drift",
+      "text": "Drift resolved: class diagram: 1 change(s); 8 difference(s) left.",
+      "phase": "P7",
+      "payload": {
+        "findings": 8
+      },
+      "ts": "2026-11-26T18:27:35+00:00"
     }
   ]
 }

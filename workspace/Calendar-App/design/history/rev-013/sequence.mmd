@@ -1,0 +1,214 @@
+sequenceDiagram
+  actor Owner as Calendar Owner
+  participant UI as CalendarPage
+  participant Form as EventFormDialog
+  participant SP as SearchPanel
+  participant RB as ReminderBanner
+  participant API as ApiServer
+  participant S as EventService
+  participant RS as RecurrenceService
+  participant R as EventRepository
+  participant E as Event
+  participant RR as RecurrenceRule
+  participant NF as NotFoundError
+  Note over Owner,NF: UC-01 Create one-off all-day or weekly event - REQ-001 REQ-002 REQ-003 REQ-009 REQ-010 REQ-015
+  Owner->>UI: click New event
+  UI->>Form: open_create(default_date)
+  Owner->>Form: submit title start end all_day description recurrence
+  Form->>API: post_event(data)
+  API->>S: create_event(data)
+  S->>E: init(data)
+  opt a recurrence rule is present
+    E->>E: set recurrence.weekday from start.weekday()
+  end
+  S->>E: validate()
+  alt title empty or longer than 120 characters
+    E-->>S: raise ValidationError
+    S-->>API: 400 with Title is required or Title must be at most 120 characters
+    API-->>Form: error JSON
+    Form-->>Owner: show title validation message
+  else end not after start and all_day is false
+    E-->>S: raise ValidationError
+    S-->>API: 400 with End must be after start
+    API-->>Form: error JSON
+    Form-->>Owner: show End must be after start
+  else recurrence rule invalid
+    E->>RR: validate(start)
+    RR-->>E: raise ValidationError Recurrence needs an end date or a count
+    E-->>S: raise ValidationError
+    S-->>API: 400 with the recurrence message
+    API-->>Form: error JSON
+    Form-->>Owner: show the recurrence validation message
+  else valid input
+    opt all_day is true
+      E->>E: normalise start to 00:00 of the date and end to 00:00 of the next date
+    end
+    E-->>S: validation passed
+    S->>R: save(event)
+    R-->>S: Event with id
+    S-->>API: Event
+    API-->>Form: 201 Created
+    Form-->>UI: saved - reload current view
+    UI->>API: get_events(range_start, range_end)
+    API->>S: list_occurrences(range_start, range_end)
+    S->>R: find_in_range(range_start, range_end)
+    R-->>S: overlapping plain events plus intersecting recurring series
+    S->>R: find_exceptions_for(event_ids)
+    R-->>S: map of event id to exception list in one query
+    loop each returned event
+      S->>RS: expand(event, range_start, range_end)
+      RS-->>S: list of Occurrence
+      opt the series has exceptions
+        S->>RS: apply_exceptions(occurrences, exceptions)
+        RS-->>S: list of Occurrence
+      end
+    end
+    S-->>API: list of Occurrence
+    API-->>UI: JSON occurrences
+    UI-->>Owner: render the grid with the new event title
+  end
+  Note over Owner,NF: UC-04 View month calendar - REQ-006 REQ-011 NFR-001
+  Owner->>UI: open month view for the selected month
+  UI->>API: get_events(month_start, month_end)
+  API->>S: list_occurrences(month_start, month_end)
+  S->>R: find_in_range(month_start, month_end)
+  R-->>S: overlapping plain events plus intersecting recurring series
+  S->>R: find_exceptions_for(event_ids)
+  R-->>S: map of event id to exception list in one query
+  loop each returned event
+    S->>RS: expand(event, month_start, month_end)
+    RS-->>S: list of Occurrence
+    opt the series has exceptions
+      S->>RS: apply_exceptions(occurrences, exceptions)
+      RS-->>S: list of Occurrence
+    end
+  end
+  S-->>API: list of Occurrence
+  API-->>UI: JSON occurrences
+  UI->>UI: _render_month_events buckets by day key and calls _create_month_event(occurrence, ..., key) with each bucket's own key
+  UI->>UI: _create_month_event sets chip.dataset.eventId and chip.dataset.date and binds select_event to that date key
+  UI-->>Owner: draw the 7 column month grid with each event title once in every covered day cell
+  Note over Owner,NF: UC-05 View week calendar - REQ-007 REQ-011
+  Owner->>UI: open week view for the selected week
+  UI->>API: get_events(week_start, week_end)
+  API->>S: list_occurrences(week_start, week_end)
+  S->>R: find_in_range(week_start, week_end)
+  R-->>S: overlapping plain events plus intersecting recurring series
+  S-->>API: list of Occurrence
+  API-->>UI: JSON occurrences
+  UI-->>Owner: draw 7 day columns with hour rows from 00:00 to 23:00 and event blocks as div.week-grid inside a block styled week body
+  Note over Owner,NF: UC-11 Show event details - REQ-014
+  Owner->>UI: select an event in the month or week view
+  UI->>API: get_event(event_id)
+  API->>S: get_event(event_id)
+  S->>R: find_by_id(event_id)
+  alt event not found
+    R-->>S: None
+    S->>NF: init(event not found)
+    S-->>API: NotFoundError
+    API->>API: handle_error(error)
+    API-->>UI: 404 JSON error body
+    UI-->>Owner: show event not found message
+  else event exists
+    R-->>S: Event
+    S-->>API: Event with description and recurrence
+    API-->>UI: JSON event with description and recurrence
+    UI->>Form: open_edit(event)
+    Form-->>Owner: show title date time or all day recurrence rule and description
+  end
+  Note over Owner,NF: UC-09 Edit a single occurrence or the whole series - REQ-012
+  Owner->>Form: change fields in the edit form
+  Form->>Form: ask_scope()
+  Form-->>Owner: prompt only this occurrence or all occurrences
+  Owner->>Form: choose the scope
+  Form->>API: put_event(event_id, data, scope, occurrence_date)
+  API->>S: update_event(event_id, data, scope, occurrence_date)
+  S->>R: find_by_id(event_id)
+  alt event not found
+    R-->>S: None
+    S->>NF: init(event not found)
+    S-->>API: NotFoundError
+    API->>API: handle_error(error)
+    API-->>Form: 404 JSON error body
+    Form-->>Owner: show event not found message
+  else event exists
+    R-->>S: Event
+    S->>E: apply_changes(data)
+    S->>E: validate()
+    alt validation fails
+      E-->>S: raise ValidationError
+      S-->>API: 400 with the validation message
+      API-->>Form: error JSON
+      Form-->>Owner: show the validation message
+    else scope is single
+      S->>R: save_exception(exception)
+      R-->>S: stored EventException
+    else scope is series
+      S->>R: update(event)
+      R-->>S: Event
+    end
+    S-->>API: Event
+    API-->>Form: 200 OK
+    Form-->>Owner: show the saved event
+  end
+  Note over Owner,NF: UC-03 Delete an event - REQ-005
+  Owner->>Form: click Delete
+  Form->>Form: confirm_delete()
+  alt Owner cancels the prompt
+    Form-->>Owner: keep the event unchanged
+  else Owner confirms
+    opt the event is recurring
+      Form->>Form: ask_scope()
+      Form-->>Owner: prompt only this occurrence or all occurrences
+    end
+    Form->>API: delete_event(event_id, scope, occurrence_date)
+    API->>S: delete_event(event_id, scope, occurrence_date)
+    S->>R: find_by_id(event_id)
+    alt event not found
+      R-->>S: None
+      S->>NF: init(event not found)
+      S-->>API: NotFoundError
+      API->>API: handle_error(error)
+      API-->>Form: 404 JSON error body
+      Form-->>Owner: show event not found message
+    else event exists
+      R-->>S: Event
+      alt scope is single
+        S->>R: save_exception(cancelled exception)
+        R-->>S: stored EventException
+      else scope is series
+        S->>R: delete(event_id)
+        R-->>S: event and its exception rows removed
+      end
+      S-->>API: done
+      API-->>Form: 204 No Content
+      Form-->>UI: reload current view
+    end
+  end
+  Note over Owner,NF: UC-10 Search events by title - REQ-013 NFR-002
+  Owner->>SP: type a search query
+  SP->>API: get_search(query)
+  API->>S: search_events(query)
+  S->>R: search_by_title(query)
+  R-->>S: matching events ordered by start ascending
+  S-->>API: list of Event
+  API-->>SP: JSON results
+  SP-->>Owner: list of matching events with date and time
+  Note over Owner,NF: UC-12 Show in-app reminder - REQ-016
+  Owner->>UI: keep the app open
+  UI->>UI: start_reminders(interval_ms)
+  loop every interval tick
+    UI->>UI: poll_reminders()
+    UI->>API: get_events(now, now + interval)
+    API->>S: list_occurrences(now, now + interval)
+    S->>R: find_in_range(now, now + interval)
+    R-->>S: overlapping events
+    S-->>API: list of Occurrence
+    API-->>UI: JSON occurrences
+    UI->>RB: check_due(occurrences)
+    alt an occurrence start is due and its key is not in notified_keys
+      RB->>RB: mark_notified(key)
+      RB->>RB: show(title)
+      RB-->>Owner: banner with Reminder and the event title
+    end
+  end

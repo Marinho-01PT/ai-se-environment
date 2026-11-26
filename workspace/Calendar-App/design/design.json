@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 12,
-  "updated_at": "2026-11-26T18:07:57+00:00",
-  "source": "agent",
-  "requirements_revision": 6,
-  "summary": "Revision 11 keeps the same small layered local web app: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, configured by AppConfig and delegating to EventService for validation, CRUD, occurrence listing, detail retrieval and title search. RecurrenceService expands weekly series into Occurrence read models and applies EventException records, while EventRepository is the only class touching the local SQLite file. CR-005 is a client-side rendering defect fix with no design impact: REQ-006 and REQ-011 already require every occurrence to appear exactly once in each day cell it covers, so no use case, class, attribute, method signature, endpoint or model changes; only the body of the existing private method CalendarPage._render_month_events in calendar_page.js is corrected by appending each per-day bucket's chips directly into that bucket's own day cell instead of into a shared DocumentFragment, guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the fix.",
+  "revision": 14,
+  "updated_at": "2026-11-26T18:27:35+00:00",
+  "source": "edit",
+  "requirements_revision": 7,
+  "summary": "Revision 12 keeps the same small layered local web app unchanged: a static browser frontend (CalendarPage, EventFormDialog, SearchPanel, ReminderBanner) talks JSON over HTTP to a Flask ApiServer reachable only on the host loopback 127.0.0.1:8000, configured by AppConfig and delegating to EventService for validation, CRUD, occurrence listing, detail retrieval and title search, with RecurrenceService expanding weekly series into Occurrence read models and applying EventException records, while EventRepository is the only class touching the local SQLite file through sqlite3. CR-006 is a test-only correction with no design impact: it only changes expectations in tests/test_calendar_views.py so the per-chip identity (chip.dataset.eventId, chip.dataset.date) and the click binding that calls select_event with the chip's own date key are asserted inside the existing private helper CalendarPage._create_month_event(occurrence, ..., key), and _render_month_events() is asserted to call that helper with each day bucket's own key. The calendar_page.js change from CR-005 stands unchanged, so no use case, class, attribute, method signature, endpoint, payload or diagram changes, and all traceability rows stay stable.",
   "use_cases": [
     {
       "id": "UC-01",
@@ -165,7 +165,7 @@
   "classes": [
     {
       "name": "CalendarPage",
-      "responsibility": "Browser frontend controller that renders the month and week grids, keeps the two view sections in sync with view_mode through _sync_view() (including their hidden attribute), handles period navigation and event selection, loads details through the REST API, renders occurrences with per-day buckets appended into their own day cells, starts the reminder timer and polls due occurrences via poll_reminders.",
+      "responsibility": "Browser frontend controller that renders the month and week grids, keeps the two view sections in sync with view_mode through _sync_view() (including their hidden attribute), handles period navigation and event selection, loads details through the REST API, builds each month chip in the private helper _create_month_event(occurrence, ..., key) with its own event id, day key and click handler and appends the per-day buckets' chips into their own day cells, starts the reminder timer and polls due occurrences via poll_reminders.",
       "req_ids": [
         "REQ-006",
         "REQ-007",
@@ -330,7 +330,6 @@
     }
   ],
   "edited": [
-    "class",
-    "sequence"
+    "class"
   ]
 }

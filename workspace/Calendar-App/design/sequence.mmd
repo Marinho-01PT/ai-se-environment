@@ -85,7 +85,8 @@ sequenceDiagram
   end
   S-->>API: list of Occurrence
   API-->>UI: JSON occurrences
-  UI->>UI: _render_month_events builds one bucket per covered day key and appends each bucket's chips into that bucket's own day cell
+  UI->>UI: _render_month_events buckets by day key and calls _create_month_event(occurrence, ..., key) with each bucket's own key
+  UI->>UI: _create_month_event sets chip.dataset.eventId and chip.dataset.date and binds select_event to that date key
   UI-->>Owner: draw the 7 column month grid with each event title once in every covered day cell
   Note over Owner,NF: UC-05 View week calendar - REQ-007 REQ-011
   Owner->>UI: open week view for the selected week

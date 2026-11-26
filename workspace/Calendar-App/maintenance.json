@@ -293,7 +293,7 @@
       "id": "CR-005",
       "request": "Bug report (corrective, REQ-006/REQ-011 Month view): occurrences are shown twice in the\nmonth view. Example: weekly series on 30 Nov, 7 Dec, 14 Dec; in December the 7 Dec cell\nshows two entries (its own and the 14 Dec one), so clicking the second one edits the\nwrong occurrence. Code defect only: do NOT change requirements or design.\nRoot cause: CalendarPage._render_month_events in calendar_page.js puts the chips of ALL\ndays into one shared DocumentFragment and appends it to the first matching cell, then\nfills the remaining cells again.\nFix only calendar_page.js: keep the existing buckets (one bucket per covered day key,\nso a multi-day event still appears in EVERY day cell it covers, as REQ-006 requires),\nbut for each bucket create the chips and append them directly to that bucket's own\ncell. Remove the shared fragments and the second fill loop. Each chip keeps the click\nhandler with its own event id and its own day key.\nAdd one regression test in tests/test_calendar_views.py that fails today and passes\nafter the fix (static check: no DocumentFragment shared across buckets, and the\nmulti-day bucket logic is still present).",
       "created_at": "2026-11-26T15:22:44+00:00",
-      "status": "failed",
+      "status": "applied",
       "analysis": {
         "summary": "Corrective bug fix for REQ-006/REQ-011 in the month view: CalendarPage._render_month_events builds one chip bucket per covered day but then dumps all chips into a shared DocumentFragment that is appended to the first matching cell and re-fills the remaining cells, so occurrences appear twice and the second chip of a cell carries the wrong occurrence. The fix is confined to calendar_page.js (per-bucket rendering directly into the bucket's own day cell) plus one static regression test in tests/test_calendar_views.py; no requirement text, use case, class, method signature, endpoint or diagram changes.",
         "requirement_changes": [
@@ -353,18 +353,18 @@
         },
         {
           "name": "verify",
-          "status": "failed",
-          "detail": "tests: 227 passed, 1 failed; start check passed"
+          "status": "done",
+          "detail": "tests: 228 passed; start check passed"
         }
       ],
       "new_req_ids": [],
-      "result": "tests: 227 passed, 1 failed; start check passed"
+      "result": "tests: 228 passed; start check passed"
     },
     {
       "id": "CR-006",
       "request": "Follow-up to CR-005 (test defect, not a code defect): the code change in\ncalendar_page.js is correct. The new test\ntest_month_view_places_each_occurrence_chip_in_its_own_day_cell fails only because it\nlooks for the click binding / dataset ids inside _render_month_events(), but they live\nin the helper _create_month_event() (chip.dataset.eventId, chip.dataset.date and\nchip.addEventListener('click', ...) calling select_event with its own dateKey).\nFix only tests/test_calendar_views.py: make that assertion check _create_month_event()\nfor the per-chip identity/click binding, and check that _render_month_events() calls\n_create_month_event(occurrence, ..., key) with the bucket's own key.\nDo NOT change calendar_page.js, requirements or design.",
       "created_at": "2026-11-26T18:15:18+00:00",
-      "status": "analysed",
+      "status": "applied",
       "analysis": {
         "summary": "CR-006 is a test-only defect fix: the production code in calendar_page.js, the requirements and the design are correct and stay untouched. Only tests/test_calendar_views.py changes: the per-chip identity/click binding is asserted against the _create_month_event() helper, and _render_month_events() is asserted to call that helper with the per-day bucket's own key. No use case, class, method signature, endpoint, payload or model changes.",
         "requirement_changes": [
@@ -401,32 +401,32 @@
       "steps": [
         {
           "name": "requirements",
-          "status": "pending",
-          "detail": ""
+          "status": "done",
+          "detail": "requirements revision 7"
         },
         {
           "name": "design",
-          "status": "pending",
-          "detail": ""
+          "status": "done",
+          "detail": "design revision 13"
         },
         {
           "name": "code",
-          "status": "pending",
-          "detail": ""
+          "status": "done",
+          "detail": "1 code file(s)"
         },
         {
           "name": "tests",
-          "status": "pending",
-          "detail": ""
+          "status": "done",
+          "detail": "1 test file(s)"
         },
         {
           "name": "verify",
-          "status": "pending",
-          "detail": ""
+          "status": "done",
+          "detail": "tests: 228 passed; start check passed"
         }
       ],
       "new_req_ids": [],
-      "result": ""
+      "result": "tests: 228 passed; start check passed"
     }
   ],
   "drift": [
@@ -516,21 +516,10 @@
       "file": "calendar_app/domain/errors.py",
       "detail": "",
       "label": "method ValidationError.init is in the class diagram but not in the code",
-      "resolution": "open"
-    },
-    {
-      "id": "D-09",
-      "kind": "missing_in_code",
-      "element": "method",
-      "class_name": "AppConfig",
-      "member": "from_env",
-      "file": "calendar_app/config.py",
-      "detail": "",
-      "label": "method AppConfig.from_env is in the class diagram but not in the code",
-      "resolution": "open"
+      "resolution": "ignore"
     }
   ],
-  "drift_checked_at": "2026-11-26T18:13:06+00:00",
-  "drift_fingerprint": "6df50c9fc5df8afbd8c167514dbdccaa11badb5395670e9b1c5456b1a82242e6",
-  "updated_at": "2026-11-26T18:15:18+00:00"
+  "drift_checked_at": "2026-11-26T18:27:35+00:00",
+  "drift_fingerprint": "9a89fb462d11aefbaf766ee857556a7ada70ea3f0697dde5b8cb14f564f169e7",
+  "updated_at": "2026-11-26T18:27:35+00:00"
 }

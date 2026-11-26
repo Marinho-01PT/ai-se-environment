@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "project": "Calendar-App",
-  "revision": 6,
-  "updated_at": "2026-11-26T18:07:29+00:00",
+  "revision": 7,
+  "updated_at": "2026-11-26T18:20:59+00:00",
   "source": "agent",
   "spec": {
     "status": "requirements",
@@ -148,6 +148,11 @@
             "given": "a weekly series with occurrences on 2025-11-30, 2025-12-07 and 2025-12-14 exists and the month view for December 2025 is open",
             "when": "the Calendar Owner clicks the single entry in the cell of 2025-12-07",
             "then": "the detail view shows the occurrence dated 2025-12-07, not the occurrence dated 2025-12-14"
+          },
+          {
+            "given": "the month view rendering code in calendar_page.js with the chip helper _create_month_event() and the per-day bucket renderer _render_month_events()",
+            "when": "the month view acceptance test test_month_view_places_each_occurrence_chip_in_its_own_day_cell in tests/test_calendar_views.py is executed",
+            "then": "the test asserts inside _create_month_event() that each chip sets chip.dataset.eventId, chip.dataset.date and a click listener calling select_event with that chip's own date key, and asserts that _render_month_events() calls _create_month_event(occurrence, ..., key) with the bucket's own day key; the test passes without any change to calendar_page.js"
           }
         ]
       },
@@ -624,7 +629,16 @@
         ]
       },
       {
-        "text": "CR-005 is a client-side rendering defect only and changes no requirement: in calendar_page.js, CalendarPage._render_month_events must keep its existing per-day buckets (one bucket per covered day key, so REQ-006's multi-day behaviour is preserved) but create the chips for each bucket and append them directly into that bucket's own day cell, each chip keeping its own click handler with its own event id and its own day key; the shared DocumentFragment across buckets and the second fill loop are removed, so no occurrence chip is rendered into a cell of a different day. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change, e.g. a static check that no DocumentFragment is shared across buckets combined with an assertion that the multi-day bucket logic is still present.",
+        "text": "CR-005 is a client-side rendering defect only and changes no requirement: in calendar_page.js, CalendarPage._render_month_events must keep its existing per-day buckets (one bucket per covered day key, so REQ-006's multi-day behaviour is preserved) but create the chips for each bucket and append them directly into that bucket's own day cell, each chip keeping its own click handler with its own event id and its own day key; the shared DocumentFragment across buckets and the second fill loop are removed, so no occurrence chip is rendered into a cell of a different day. The fix is guarded by one regression test in tests/test_calendar_views.py that fails before and passes after the change.",
+        "source": "inferred",
+        "related": [
+          "REQ-006",
+          "REQ-011",
+          "REQ-014"
+        ]
+      },
+      {
+        "text": "CR-006 is a test-only correction and changes no requirement, no code and no design: the calendar_page.js change from CR-005 stands unchanged. Only tests/test_calendar_views.py is adjusted so that test_month_view_places_each_occurrence_chip_in_its_own_day_cell asserts the per-chip identity (chip.dataset.eventId, chip.dataset.date) and the click listener that calls select_event with the chip's own date key inside the helper _create_month_event(), and asserts that _render_month_events() calls _create_month_event(occurrence, ..., key) with each day bucket's own key, instead of looking for those bindings inside _render_month_events() itself.",
         "source": "inferred",
         "related": [
           "REQ-006",

@@ -642,7 +642,7 @@
         items.forEach((item) => {
           const occurrence = item.occurrence;
           // The chip carries this occurrence's own id and this bucket's own
-          // day key, so clicking it opens exactly this occurrence.
+          // day key, so clicking it opens exactly this occurrence (CR-006).
           const chip = this._create_month_event(occurrence, item.isStart, key);
           if (occurrence && occurrence.all_day) {
             entry.allday.appendChild(chip);
@@ -653,6 +653,19 @@
       });
     }
 
+    /**
+     * Build one month chip for a single occurrence inside a single day cell.
+     *
+     * The chip keeps its own identity (dataset.eventId / dataset.date) and its
+     * own click binding that calls select_event with this chip's own date key,
+     * so clicking a recurring occurrence opens exactly that occurrence
+     * (REQ-006, REQ-011, REQ-014, CR-005, CR-006).
+     *
+     * @param {Object} occurrence Occurrence JSON payload.
+     * @param {boolean} isStart   True when the bucket key is the occurrence start day.
+     * @param {string} dateKey    Day key ("YYYY-MM-DD") of the bucket being filled.
+     * @returns {HTMLElement}
+     */
     _create_month_event(occurrence, isStart, dateKey) {
       const chip = document.createElement('div');
       chip.className = 'month-event';

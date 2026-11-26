@@ -2,7 +2,7 @@
 
 The tests exercise the JSON API that feeds the month view, the week view and the
 in-app reminder polling, plus the small number of static-asset regression checks
-that guard the client-side rendering defects (CR-002, CR-003, CR-005).
+that guard the client-side rendering defects (CR-002, CR-003, CR-005, CR-006).
 """
 
 from __future__ import annotations
@@ -176,62 +176,6 @@ def _extract_method_body(source: str, name: str) -> str:
             if depth == 0:
                 return source[match.start() : index + 1]
     raise AssertionError(f"unbalanced braces in {name}()")
-
-
-def _call_arguments(source: str, name_pattern: str) -> list[str]:
-    """Return the raw argument text of every call whose callee matches *name_pattern*."""
-    arguments: list[str] = []
-    for match in re.finditer(name_pattern, source, re.IGNORECASE):
-        index = source.find("(", match.end())
-        if index == -1:
-            continue
-        depth = 0
-        for position in range(index, len(source)):
-            character = source[position]
-            if character == "(":
-                depth += 1
-            elif character == ")":
-                depth -= 1
-                if depth == 0:
-                    arguments.append(source[index + 1 : position])
-                    break
-    return arguments
-
-
-_CLICK_BINDING_PATTERNS = (
-    r"\.addEventListener\(\s*['\"]click['\"]\s*,",
-    r"\.addEventListener\(\s*`click`\s*,",
-    r"\.addEventListener\(\s*['\"]click['\"]",
-    r"addEventListener\(\s*CLICK",
-    r"\.onclick\s*=",
-    r"\.on\(\s*['\"]click['\"]\s*,",
-)
-
-
-def _handler_binding_starts(source: str) -> list[int]:
-    """Return the offsets of every click-handler binding in *source*.
-
-    Any valid way of binding a per-element click handler is accepted; the test
-    only needs to know that the binding exists and where it starts.
-    """
-    starts: set[int] = set()
-    for pattern in _CLICK_BINDING_PATTERNS:
-        for match in re.finditer(pattern, source, re.IGNORECASE):
-            starts.add(match.start())
-    return sorted(starts)
-
-
-_ID_REFERENCE = re.compile(
-    r"\.id\b|\bevent_?id\b|\beventId\b|\boccurrence_?id\b", re.IGNORECASE
-)
-_DAY_REFERENCE = re.compile(
-    r"day_?key|\bdayKey\b|occurrence_?date|cell_?date|date_?key|\bday\b",
-    re.IGNORECASE,
-)
-_DETAIL_CALL = (
-    r"_open_event_details?\b|\bopen_?event_?details?\b|\b_show_event_details?\b"
-    r"|\b_open_details?\b"
-)
 
 
 def _hidden_assignments(normalised_source: str) -> list[tuple[str, str]]:
@@ -643,31 +587,103 @@ def test_day_range_returns_title_and_start_for_reminder_polling(client, event_pa
 
 
 # ---------------------------------------------------------------------------
-# Month cell rendering regression (CR-005)
+# Month cell rendering regression (CR-005, CR-006)
 # ---------------------------------------------------------------------------
 
 
 def test_month_view_places_each_occurrence_chip_in_its_own_day_cell():
-    """REQ-006, REQ-011 (CR-005): a month chip is rendered into the cell of its own day."""
-    source = _read_static_script("calendar_page.js")
-    body = _extract_method_body(source, "_render_month_events")
-    assert body.strip(), "_render_month_events() body is empty"
+    """REQ-006, REQ-011 (CR-005, CR-006): a month chip is rendered into the cell of its own day.
 
-    # (a) no DocumentFragment shared across day buckets: a fragment created once for
+    Per CR-006 the per-chip identity (``chip.dataset.eventId``,
+    ``chip.dataset.date``) and the click binding calling ``select_event`` with the
+    chip's own date key live in the helper ``_create_month_event()``.  The test
+    therefore inspects that helper for the per-chip wiring and only checks that
+    ``_render_month_events()`` delegates per day bucket, passing the bucket's own
+    key, and appends the produced chip into that bucket's own day cell.
+    """
+    source = _read_static_script("calendar_page.js")
+
+    # ------------------------------------------------------------------
+    # (a) The helper _create_month_event() wires each chip's identity and
+    #     click handling with its own event id and its own day key.
+    # ------------------------------------------------------------------
+    helper_body = _extract_method_body(source, "_create_month_event")
+    assert helper_body.strip(), "_create_month_event() body is empty"
+
+    event_id_assign = re.search(
+        r"chip\.dataset\.eventId\s*=\s*([^;]+)", helper_body
+    )
+    assert event_id_assign is not None, (
+        "CR-006: _create_month_event() must set chip.dataset.eventId so each chip "
+        "knows which event it represents; "
+        f"got: {helper_body}"
+    )
+    assert re.search(
+        r"event_?id|\.id\b|occurrence", event_id_assign.group(1), re.IGNORECASE
+    ), (
+        "CR-006: chip.dataset.eventId must be assigned from the occurrence's own "
+        f"event id; got: {event_id_assign.group(1)!r}"
+    )
+
+    date_assign = re.search(r"chip\.dataset\.date\s*=\s*([^;]+)", helper_body)
+    assert date_assign is not None, (
+        "CR-006: _create_month_event() must set chip.dataset.date to the chip's own "
+        "day key; "
+        f"got: {helper_body}"
+    )
+    assert re.search(r"date|key", date_assign.group(1), re.IGNORECASE), (
+        "CR-006: chip.dataset.date must be assigned from the occurrence's own day "
+        f"key; got: {date_assign.group(1)!r}"
+    )
+
+    assert re.search(
+        r"addEventListener\s*\(\s*['\"]click['\"]", helper_body
+    ), (
+        "CR-006: _create_month_event() must bind a click listener on each chip; "
+        f"got: {helper_body}"
+    )
+
+    # The click handler must call select_event with the chip's own date key.  The
+    # call may contain nested parentheses, e.g.
+    # ``this.select_event(Number(occurrence.event_id), dateKey)``, so the pattern
+    # must not stop at the first ``)``; it only has to stay inside the statement.
+    click_call = re.search(
+        r"select_event\s*\([^;]*?\bdateKey\b", helper_body, re.IGNORECASE
+    )
+    assert click_call is not None, (
+        "CR-006: the chip's click handler must call select_event with the chip's own "
+        f"date key; got: {helper_body}"
+    )
+    matched_call = click_call.group(0)
+    assert re.search(r"event_?id|occurrence|\.id\b", matched_call, re.IGNORECASE), (
+        "CR-006: the chip's click handler must pass the chip's own event id and its "
+        f"own date key to select_event; got: {matched_call!r}"
+    )
+
+    # ------------------------------------------------------------------
+    # (b) _render_month_events() keeps the per-day buckets and delegates the
+    #     chip creation to the helper with each bucket's own key.
+    # ------------------------------------------------------------------
+    render_body = _extract_method_body(source, "_render_month_events")
+    assert render_body.strip(), "_render_month_events() body is empty"
+
+    # No DocumentFragment shared across day buckets: a fragment created once for
     # several buckets is appended to the first matching cell only and then re-used,
     # which renders occurrences in the wrong day cells.
-    assert not re.search(r"createDocumentFragment|new\s+DocumentFragment", body), (
+    assert not re.search(
+        r"createDocumentFragment|new\s+DocumentFragment", render_body
+    ), (
         "CR-005: _render_month_events() must not collect the chips of several day "
         "buckets in one DocumentFragment; each bucket's chips have to be created and "
         "appended to that bucket's own day cell."
     )
 
-    # (b) the per-day bucket structure is still present.
+    # The per-day bucket structure is still present and walked.
     bucket_loop = re.search(
         r"Object\.entries\s*\(\s*buckets\s*\)"
         r"|for\s*\([^)]*\bof\s+buckets(?:\s*\.\s*(?:entries|keys)\s*\(\s*\))?\s*\)"
         r"|buckets\s*\.\s*forEach\s*\(",
-        body,
+        render_body,
     )
     assert bucket_loop is not None, (
         "CR-005: _render_month_events() must keep its per-day buckets and walk them, "
@@ -675,86 +691,50 @@ def test_month_view_places_each_occurrence_chip_in_its_own_day_cell():
     )
     assert re.search(
         r"buckets\s*\[\s*[A-Za-z_$][\w$]*\s*\]|buckets\s*\.\s*get\s*\(\s*[A-Za-z_$][\w$]*\s*\)",
-        body,
+        render_body,
         re.IGNORECASE,
     ), (
         "CR-005: every covered day key must be looked up in the buckets mapping so a "
         "multi-day event is listed in each covered day cell."
     )
-    assert re.search(r"\.(?:push|set)\s*\(", body), (
+    assert re.search(r"\.(?:push|set)\s*\(", render_body), (
         "CR-005: every covered day key must still receive its own bucket entry for a "
         "multi-day event (the occurrence is added to each covered day key)."
     )
 
-    # (c) the chip is appended into the bucket's own day cell, inside the bucket walk.
-    append_match = re.search(r"\.\s*appendChild\s*\(\s*chip\s*\)", body)
-    assert append_match is not None, (
+    # The helper is called with the occurrence and the bucket's own key, inside the
+    # loop that walks the day buckets.
+    helper_call = re.search(r"_create_month_event\s*\(", render_body)
+    assert helper_call is not None, (
+        "CR-006: _render_month_events() must call _create_month_event() for each "
+        "occurrence so the chips are created per day bucket."
+    )
+    call_snippet = render_body[helper_call.start() : helper_call.start() + 200]
+    assert re.search(r"occurrence", call_snippet, re.IGNORECASE), (
+        "CR-006: _render_month_events() must pass the occurrence to "
+        f"_create_month_event(); got: {call_snippet!r}"
+    )
+    assert re.search(r"key", call_snippet, re.IGNORECASE), (
+        "CR-006: _render_month_events() must pass the bucket's own day key to "
+        f"_create_month_event(); got: {call_snippet!r}"
+    )
+    assert helper_call.start() > bucket_loop.start(), (
+        "CR-006: _create_month_event() must be called inside the loop that walks the "
+        "day buckets, with the bucket's own key; "
+        f"bucket loop at {bucket_loop.start()}, helper call at {helper_call.start()}"
+    )
+
+    # The produced chip is appended into the bucket's own day cell (either by the
+    # helper itself or by _render_month_events()), never to a single shared fragment.
+    append_in_render = re.search(r"\.\s*appendChild\s*\(", render_body)
+    append_in_helper = re.search(r"\.\s*appendChild\s*\(", helper_body)
+    assert append_in_render is not None or append_in_helper is not None, (
         "CR-005: each chip must be appended to the day cell of its own bucket "
         "(cell.appendChild(chip))."
     )
-    assert append_match.start() > bucket_loop.start(), (
-        "CR-005: the chip must be appended inside the loop that walks the day buckets, "
-        "so that it lands in the cell of its own day key; "
-        f"bucket loop at {bucket_loop.start()}, appendChild at {append_match.start()}"
-    )
-
-    chip_creation = re.search(
-        r"(?:const|let|var)\s+chip\s*=|createElement\(\s*['\"]div['\"]\s*\)|"
-        r"createElement\(\s*`div`\s*\)",
-        body,
-    )
-    assert chip_creation is not None, (
-        "CR-005: _render_month_events() must create a chip element per occurrence."
-    )
-    assert chip_creation.start() < append_match.start(), (
-        "CR-005: the chip must be created before it is appended into its own day cell."
-    )
-
-    # (d) every chip keeps its own click handling. Either the chip gets its own click
-    # listener (any valid spelling: addEventListener('click', ...), .onclick = ..., a
-    # named handler, ...) or it carries its own identifiers in its dataset and a
-    # delegated click handler elsewhere reads them back.
-    handler_starts = _handler_binding_starts(body)
-    assert _handler_binding_starts(source), (
-        "CR-005: calendar_page.js must bind a click handler for month occurrence chips."
-    )
-
-    dataset_day = re.search(
-        r"\.dataset(?:\.|\s*\[\s*['\"`])(?:day|dayKey|date|occurrenceDate|cellDate)\w*",
-        body,
-        re.IGNORECASE,
-    )
-    dataset_id = re.search(
-        r"\.dataset(?:\.|\s*\[\s*['\"`])(?:eventId|event_id|id|event)\w*",
-        body,
-        re.IGNORECASE,
-    )
-    identity_on_chip = bool(dataset_day and dataset_id)
-
-    assert handler_starts or identity_on_chip, (
-        "CR-005: each month chip must keep its own click handling so that clicking it "
-        "opens the occurrence of that very day cell; found neither a click binding in "
-        "_render_month_events() nor per-chip dataset identifiers."
-    )
-
-    # (e) the handler receives the chip's own event id and its own day key, so clicking
-    # a cell opens that day's occurrence and not another one.
-    handler_windows = [body[start : start + 320] for start in handler_starts]
-    detail_arguments = _call_arguments(body, _DETAIL_CALL)
-
-    carries_own_identity = (
-        identity_on_chip
-        or any(
-            _ID_REFERENCE.search(window) and _DAY_REFERENCE.search(window)
-            for window in handler_windows
+    if append_in_render is not None:
+        assert append_in_render.start() > bucket_loop.start(), (
+            "CR-005: the chip must be appended inside the loop that walks the day "
+            "buckets, so that it lands in the cell of its own day key; "
+            f"bucket loop at {bucket_loop.start()}, appendChild at {append_in_render.start()}"
         )
-        or any(
-            _ID_REFERENCE.search(argument) and _DAY_REFERENCE.search(argument)
-            for argument in detail_arguments
-        )
-    )
-    assert carries_own_identity, (
-        "CR-005: a month chip's click handler must close over the occurrence's own "
-        "event id and its own day key (e.g. _open_event_details(event.id, dayKey)); "
-        f"handler bindings: {handler_starts}, detail calls: {detail_arguments!r}"
-    )

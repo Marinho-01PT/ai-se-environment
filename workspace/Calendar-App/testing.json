@@ -291,8 +291,8 @@
     {
       "path": "tests/test_calendar_views.py",
       "status": "fixed",
-      "sha256": "ac7cc4b6fffa124043870f8d03429571a1a6dbbcd4767953626e4e6ce9bd3984",
-      "updated_at": "2026-11-26T18:13:03+00:00"
+      "sha256": "a8c3910a0accc86f2f21e3ea666724eb12b2bbec1da995af3edd8935e8d0e1f1",
+      "updated_at": "2026-11-26T18:24:01+00:00"
     },
     {
       "path": "tests/test_recurring_events.py",
@@ -344,16 +344,16 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-26T18:13:06+00:00",
-    "passed": 227,
-    "failed": 1,
+    "at": "2026-11-26T18:26:04+00:00",
+    "passed": 228,
+    "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "duration": 2.06,
-    "exit_code": 1,
+    "duration": 2.23,
+    "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "5ff3a5109d05a55771d41e71ccc05a9b86432946115bdd5000a2c0560e20d5ed",
-    "output": "............................................................F........... [ 31%]\n........................................................................ [ 63%]\n........................................................................ [ 94%]\n............                                                             [100%]\n=================================== FAILURES ===================================\n_______ test_month_view_places_each_occurrence_chip_in_its_own_day_cell ________\ntests/test_calendar_views.py:734: in test_month_view_places_each_occurrence_chip_in_its_own_day_cell\n    assert handler_starts or identity_on_chip, (\nE   AssertionError: CR-005: each month chip must keep its own click handling so that clicking it opens the occurrence of that very day cell; found neither a click binding in _render_month_events() nor per-chip dataset identifiers.\nE   assert ([] or False)\n=========================== short test summary info ============================\nFAILED tests/test_calendar_views.py::test_month_view_places_each_occurrence_chip_in_its_own_day_cell\n1 failed, 227 passed in 1.82s\n",
+    "fingerprint": "e58eb02a3134eb073575f484e5cea9eacc576a5ed3607d41b921a90aa3878929",
+    "output": "........................................................................ [ 31%]\n........................................................................ [ 63%]\n........................................................................ [ 94%]\n............                                                             [100%]\n228 passed in 1.99s\n",
     "cases": [
       {
         "nodeid": "workspace/tests/test_api_server_unit.py::Calendar-App::test_post_event_with_empty_title_returns_400_and_required_message",
@@ -839,9 +839,9 @@
         "nodeid": "workspace/tests/test_calendar_views.py::Calendar-App::test_month_view_places_each_occurrence_chip_in_its_own_day_cell",
         "file": "workspace/tests/test_calendar_views.py",
         "name": "test_month_view_places_each_occurrence_chip_in_its_own_day_cell",
-        "outcome": "failed",
-        "message": "AssertionError: CR-005: each month chip must keep its own click handling so that clicking it opens the occurrence of that very day cell; found neither a click binding in _render_month_events() nor per-chip dataset identifiers.\nassert ([] or False)",
-        "details": "tests/test_calendar_views.py:734: in test_month_view_places_each_occurrence_chip_in_its_own_day_cell\n    assert handler_starts or identity_on_chip, (\nE   AssertionError: CR-005: each month chip must keep its own click handling so that clicking it opens the occurrence of that very day cell; found neither a click binding in _render_month_events() nor per-chip dataset identifiers.\nE   assert ([] or False)"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
         "nodeid": "workspace/tests/test_create_event.py::Calendar-App::test_creates_one_off_event_and_returns_it",
@@ -2180,7 +2180,7 @@
         "details": ""
       }
     ],
-    "label": "fix round 3"
+    "label": "CR-005"
   },
   "history": [
     {
@@ -2247,6 +2247,21 @@
       "at": "2026-11-26T18:11:51+00:00",
       "label": "fix round 2",
       "summary": "227 passed, 1 failed"
+    },
+    {
+      "at": "2026-11-26T18:13:06+00:00",
+      "label": "fix round 3",
+      "summary": "227 passed, 1 failed"
+    },
+    {
+      "at": "2026-11-26T18:23:32+00:00",
+      "label": "CR-006",
+      "summary": "227 passed, 1 failed"
+    },
+    {
+      "at": "2026-11-26T18:24:03+00:00",
+      "label": "fix round 1",
+      "summary": "228 passed"
     }
   ],
   "fix_rounds": [
@@ -2426,7 +2441,22 @@
       ],
       "before": "227 passed, 1 failed",
       "after": "227 passed, 1 failed"
+    },
+    {
+      "round": 1,
+      "at": "2026-11-26T18:24:03+00:00",
+      "analysis": "The single failure comes from the test's regular expression, not from the application code. In tests/test_calendar_views.py the assertion searches the _create_month_event() source with r'select_event\\s*\\([^)]*key', but calendar_page.js calls this.select_event(Number(occurrence.event_id), dateKey); the [^)]* segment stops at the ')' of Number(...) and can never reach 'key', so re.search returns None even though the handler does bind the chip's own date key. calendar_page.js already satisfies REQ-006/CR-005 (chip.dataset.eventId, chip.dataset.date, per-chip click handler with dateKey) and, per CR-006, must not change; only the test assertion is wrong.",
+      "fixes": [
+        {
+          "path": "tests/test_calendar_views.py",
+          "target": "test",
+          "reason": "CR-006 (and REQ-006 AC 5) states that the calendar_page.js change from CR-005 stands unchanged and only this test is adjusted. The test's assertion pattern r'select_event\\s*\\([^)]*key' cannot match the correct code this.select_event(Number(occurrence.event_id), dateKey), because [^)]* stops at the inner closing parenthesis of Number(...); the test therefore reports a false failure against compliant code.",
+          "instructions": "In test_month_view_places_each_occurrence_chip_in_its_own_day_cell, keep the existing extraction of the _create_month_event() helper source and keep the assertions on chip.dataset.eventId and chip.dataset.date, but change the click-handler assertion to a pattern that tolerates nested parentheses and requires the handler to pass the chip's own date key, e.g. use re.search(r'select_event\\s*\\([^;\\n]*?\\bdateKey\\b', helper_source, re.IGNORECASE) (or re.search(r'select_event\\s*\\(.*?dateKey', helper_source, re.IGNORECASE | re.DOTALL)) and assert it is not None, or better assert the matched call contains both the event id and dateKey. Leave the second part of the test unchanged: it must still assert that _render_month_events() calls _create_month_event(occurrence, ..., key) with each day bucket's own key. Do not modify calendar_page.js."
+        }
+      ],
+      "before": "227 passed, 1 failed",
+      "after": "228 passed"
     }
   ],
-  "updated_at": "2026-11-26T18:13:06+00:00"
+  "updated_at": "2026-11-26T18:26:04+00:00"
 }

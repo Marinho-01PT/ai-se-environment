@@ -237,6 +237,26 @@ def _wait_http(url: str, timeout_s: float, alive=lambda: True) -> tuple[int | No
     return None, error
 
 
+def _replace_port(value: str, old: int, new: int) -> str:
+    """Replace the port only where it stands alone: the whole value, or right after ':' or
+    '=' and not followed by another digit (`--port=8000`, `0.0.0.0:8000`)."""
+    if value == str(old):
+        return str(new)
+    return re.sub(rf"(?<=[:=]){old}(?!\d)", str(new), value)
+
+
+def adapt_start_value(value: str, old_port: int, new_port: int, data_dir: str | None,
+                      local_data: str) -> str:
+    """Map a container argument/env value to the local start check: the port becomes the
+    free local port, data_dir becomes the temporary folder. The port is replaced first and
+    only outside data_dir, so the local path is never rewritten (a macOS TMPDIR such as
+    /var/folders/.../...80000gn/T/ contains "8000")."""
+    if not data_dir:
+        return _replace_port(value, old_port, new_port)
+    return local_data.join(_replace_port(part, old_port, new_port)
+                           for part in value.split(data_dir))
+
+
 def local_start_check(project_dir: Path, cfg: DeployConfig, python: str | Path,
                       timeout_s: float = 25) -> "SmokeResult":
     """Run the container's start command locally (same arguments and environment, a free
@@ -248,10 +268,10 @@ def local_start_check(project_dir: Path, cfg: DeployConfig, python: str | Path,
     port = _free_port()
     data = tempfile.mkdtemp(prefix="aise-start-")
 
+    local_data = data.replace("\\", "/")
+
     def adapt(value: str) -> str:
-        if cfg.data_dir:
-            value = value.replace(cfg.data_dir, data.replace("\\", "/"))
-        return value.replace(str(cfg.port), str(port))
+        return adapt_start_value(value, cfg.port, port, cfg.data_dir, local_data)
 
     cmd = [str(python)] + [adapt(a) for a in cfg.start_command[1:]]
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1",

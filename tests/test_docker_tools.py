@@ -112,6 +112,36 @@ def test_local_start_check_reports_a_crash_with_its_log(tmp_path):
     assert "must bind to loopback" in result.logs and "process exited" in result.message
 
 
+MAC_TMP = "/var/folders/nr/v5m21pks103fpq8ld3fn_0y80000gn/T/aise-start-x"
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("8000", "54321"),
+    ("--port=8000", "--port=54321"),
+    ("0.0.0.0:8000", "0.0.0.0:54321"),
+    ("80001", "80001"),
+    (":80001", ":80001"),
+    ("v18000", "v18000"),
+    ("/data/todo.db", MAC_TMP + "/todo.db"),
+    ("sqlite:///data/db:8000", "sqlite://" + MAC_TMP + "/db:54321"),
+])
+def test_start_value_replaces_the_port_only_at_boundaries(value, expected):
+    assert dt.adapt_start_value(value, 8000, 54321, "/data", MAC_TMP) == expected
+
+
+def test_local_start_check_keeps_a_temp_path_containing_the_port(tmp_path, monkeypatch):
+    """Regression: TMPDIR .../_0y80000gn/T/ was rewritten to _0y<port>0gn -> PermissionError."""
+    import tempfile
+    data = tmp_path / "nr" / "v5m21pks103fpq8ld3fn_0y80000gn" / "T" / "aise-start-x"
+    data.mkdir(parents=True)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **_: str(data))
+    seen = tmp_path / "seen.txt"
+    guard = f'open({str(seen)!r}, "w").write(os.environ["TODO_DB_PATH"])'
+    result = dt.local_start_check(make_app(tmp_path / "app", guard), cfg(), sys.executable)
+    assert result.ok, result.logs
+    assert seen.read_text() == f"{data.as_posix()}/todo.db"
+
+
 def test_smoke_test_reports_missing_docker(monkeypatch, tmp_path):
     monkeypatch.setattr(dt, "docker_status", lambda: (False, "Docker is not running."))
     result = dt.build_and_smoke(tmp_path, cfg())

@@ -1,0 +1,95 @@
+{
+  "project": "To-Do-App",
+  "changes": [
+    {
+      "id": "CR-001",
+      "request": "Bug report (corrective, REQ-020): \"list\" prints two spaces after the id\n(\"1  [ ] Buy milk\"), REQ-020 requires exactly \"1 [ ] Buy milk\".\nCode defect only: do NOT change requirements or design.\nFix only Cli.format_task in todo/api/cli.py. Add one regression test that checks the\nexact line \"1 [ ] Buy milk\" and \"2 [x] Write report\".",
+      "created_at": "2026-11-26T19:37:45+00:00",
+      "status": "applied",
+      "analysis": {
+        "summary": "Corrective fix for REQ-020: Cli.format_task in todo/api/cli.py currently renders two spaces between the task id and the done indicator, producing \"1  [ ] Buy milk\" instead of the required \"1 [ ] Buy milk\". Only the rendering string in that one existing method changes, plus one regression test asserting the exact line for both an open and a done task; no requirement or design structure changes.",
+        "requirement_changes": [
+          {
+            "action": "modify",
+            "id": "REQ-020",
+            "description": "No behavioural change; the existing statement stays valid. Only made explicit for traceability of this defect: each listed task renders on its own line as \"<id> <done indicator> <title>\" with exactly one space between id and indicator and exactly one space between indicator and title, where the done indicator is \"[x]\" for done tasks and \"[ ]\" for open tasks, e.g. \"1 [ ] Buy milk\" and \"2 [x] Write report\"."
+          }
+        ],
+        "design_changes": "No structural design change: use cases (UC-02), classes, responsibilities, attributes and diagrams stay as they are. The only design-level note is an implementation detail inside the existing Cli.format_task operation: the line template collapses from two spaces after the id to a single space, i.e. f\"{task.id} {indicator} {task.title}\". Cli responsibility (REQ-020 rendering) and Task fields (id, done, title) are unchanged; no new classes, methods, attributes or diagram elements are introduced.",
+        "affected_classes": [
+          "Cli"
+        ],
+        "code_files": [
+          {
+            "path": "todo/api/cli.py",
+            "reason": "Cli.format_task renders the list line with two spaces after the id, which violates REQ-020.",
+            "instructions": "In Cli.format_task, change only the returned/printed line template so the id, the done indicator and the title are separated by exactly one space each: indicator = \"[x]\" if task.done else \"[ ]\"; line = f\"{task.id} {indicator} {task.title}\". Remove the extra space that currently sits between the id and the indicator (the bug is a doubled space, e.g. f\"{task.id}  {indicator} {task.title}\"). Do not change any other logic in Cli: argument parsing, dispatch to TaskService, empty-state message (REQ-019), error rendering and exit codes stay byte-identical. Keep the method stdlib-only (NFR-002) and do not touch Task, TaskService or JsonTaskRepository."
+          }
+        ],
+        "test_files": [
+          {
+            "path": "tests/test_cli_unit.py",
+            "reason": "REQ-020 regression test for the exact list line format; this unit test file already covers CLI rendering and REQ-020.",
+            "instructions": "Add one regression test that drives the list command through Cli (using the existing fixture/temp task file pattern) with two tasks: id 1 open with title \"Buy milk\" and id 2 done with title \"Write report\". Assert the output lines equal exactly \"1 [ ] Buy milk\" and \"2 [x] Write report\" (exact string equality on each line, checking both the single space after the id and the single space before the title, and that no line contains a double space), and assert exit code 0. Keep the existing tests in the file unchanged."
+          },
+          {
+            "path": "tests/test_list_tasks.py",
+            "reason": "Acceptance tests for REQ-020 may assert the old two-space rendering and would fail after the fix.",
+            "instructions": "Review the REQ-020 output assertions in this file and update any expected strings that contain a double space after the id so they expect exactly one space (e.g. \"1 [ ] Buy milk\", \"2 [x] Write report\"). Do not add new tests here and do not change assertions about filtering (REQ-002/003/004), the empty-state message (REQ-019) or the performance check (NFR-001)."
+          }
+        ],
+        "risks": [
+          "Any existing test or fixture that still expects the old two-space line will fail; grep all tests for patterns like \"[ ]  \" / \"[x]  \" or id followed by two spaces and update only the expected strings.",
+          "Downstream consumers that parse the list output with a fixed column offset or split on double spaces could be affected by the single-space change; the format is the documented REQ-020 contract, so external scripts should be re-checked.",
+          "Risk of over-fixing: changing neighbouring rendering (empty-state message, error messages, separators in other commands) would break REQ-019 and REQ-010 tests; keep the edit confined to the task-line template in Cli.format_task.",
+          "No data migration risk: the stored JSON (ids, titles, done flags, created, next_id) is untouched, and no requirement or design artefact changes behaviour."
+        ]
+      },
+      "steps": [
+        {
+          "name": "requirements",
+          "status": "done",
+          "detail": "requirements revision 2"
+        },
+        {
+          "name": "design",
+          "status": "done",
+          "detail": "design revision 6"
+        },
+        {
+          "name": "code",
+          "status": "done",
+          "detail": "1 code file(s)"
+        },
+        {
+          "name": "tests",
+          "status": "done",
+          "detail": "2 test file(s)"
+        },
+        {
+          "name": "verify",
+          "status": "done",
+          "detail": "tests: 155 passed; start check passed"
+        }
+      ],
+      "new_req_ids": [],
+      "result": "tests: 155 passed; start check passed"
+    }
+  ],
+  "drift": [
+    {
+      "id": "D-01",
+      "kind": "missing_in_code",
+      "element": "method",
+      "class_name": "Task",
+      "member": "Task",
+      "file": "todo/domain/task.py",
+      "detail": "",
+      "label": "method Task.Task is in the class diagram but not in the code",
+      "resolution": "ignore"
+    }
+  ],
+  "drift_checked_at": "2026-11-26T19:40:11+00:00",
+  "drift_fingerprint": "6ddea1e6fa03909cffdfdb7d803b1a2269391a961e98c266e4579b6d9a682eac",
+  "updated_at": "2026-11-26T19:40:11+00:00"
+}

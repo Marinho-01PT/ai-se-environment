@@ -272,15 +272,15 @@
     },
     {
       "path": "tests/test_list_tasks.py",
-      "status": "generated",
-      "sha256": "e5f83ec2b8228ddea1d0713e04db29a3bdb0c68687d276bcaf53fd0aeafd023b",
-      "updated_at": "2026-11-26T19:10:27+00:00"
+      "status": "edited",
+      "sha256": "45634eb46a450325d17faa77c6fbe4224f694db3da135506c5b536644fca41a5",
+      "updated_at": "2026-11-26T19:39:44+00:00"
     },
     {
       "path": "tests/test_done_undo.py",
-      "status": "generated",
-      "sha256": "5c75770af1c1cced4686675867dfbf69647243fc68574b68e27008d1c7d9e2d7",
-      "updated_at": "2026-11-26T19:07:25+00:00"
+      "status": "fixed",
+      "sha256": "9ea74d6875c7e5715f62f35fbf7f3703f59bd07f962d730e7dba683c59439367",
+      "updated_at": "2026-11-26T19:40:11+00:00"
     },
     {
       "path": "tests/test_edit_task.py",
@@ -290,9 +290,9 @@
     },
     {
       "path": "tests/test_delete_task.py",
-      "status": "generated",
-      "sha256": "0604ceee8a554a4ff4c4743fdbe7cb376301b5bd580660488c5b3fbc352f345f",
-      "updated_at": "2026-11-26T19:06:57+00:00"
+      "status": "fixed",
+      "sha256": "d941c787d6c184a37f11358a46faf83936e3d5a6d151fc8d30830dc5bc3a4a47",
+      "updated_at": "2026-11-26T19:40:05+00:00"
     },
     {
       "path": "tests/test_error_handling.py",
@@ -326,22 +326,22 @@
     },
     {
       "path": "tests/test_cli_unit.py",
-      "status": "generated",
-      "sha256": "368bce09b0539bd4f0bce0d3cb34baa1633fd88c4833623b1cc151c20f80af10",
-      "updated_at": "2026-11-26T19:06:33+00:00"
+      "status": "edited",
+      "sha256": "ee535c17456ed1e5df98dbf072299159f7f7d1c1597f375a749858662c149356",
+      "updated_at": "2026-11-26T19:39:31+00:00"
     }
   ],
   "last_run": {
-    "at": "2026-11-26T19:34:48+00:00",
-    "passed": 152,
+    "at": "2026-11-26T19:40:11+00:00",
+    "passed": 155,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "duration": 0.89,
+    "duration": 0.53,
     "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "55d479328192b402e98c9307255a092eb9d04d16f17d8dcdaef945c4231cb79d",
-    "output": "........................................................................ [ 47%]\n........................................................................ [ 94%]\n........                                                                 [100%]\n152 passed in 0.60s\n",
+    "fingerprint": "fd6be1398f0156f9456e061f3866b27c3e4bdbff0427083727a60f7c37f0df34",
+    "output": "........................................................................ [ 46%]\n........................................................................ [ 92%]\n...........                                                              [100%]\n155 passed in 0.32s\n",
     "cases": [
       {
         "nodeid": "workspace/tests/test_add_task.py::To-Do-App::test_add_first_task_to_missing_file",
@@ -483,6 +483,14 @@
         "nodeid": "workspace/tests/test_cli_unit.py::To-Do-App::test_format_task_renders_open_and_done_lines",
         "file": "workspace/tests/test_cli_unit.py",
         "name": "test_format_task_renders_open_and_done_lines",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_cli_unit.py::To-Do-App::test_list_renders_tasks_with_exactly_one_space_after_the_id",
+        "file": "workspace/tests/test_cli_unit.py",
+        "name": "test_list_renders_tasks_with_exactly_one_space_after_the_id",
         "outcome": "passed",
         "message": "",
         "details": ""
@@ -995,6 +1003,22 @@
         "nodeid": "workspace/tests/test_list_tasks.py::To-Do-App::test_list_renders_exact_line_format",
         "file": "workspace/tests/test_list_tasks.py",
         "name": "test_list_renders_exact_line_format",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_list_tasks.py::To-Do-App::test_open_task_line_has_single_space_separators",
+        "file": "workspace/tests/test_list_tasks.py",
+        "name": "test_open_task_line_has_single_space_separators",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
+        "nodeid": "workspace/tests/test_list_tasks.py::To-Do-App::test_done_task_line_has_single_space_separators",
+        "file": "workspace/tests/test_list_tasks.py",
+        "name": "test_done_task_line_has_single_space_separators",
         "outcome": "passed",
         "message": "",
         "details": ""
@@ -1560,7 +1584,7 @@
         "details": ""
       }
     ],
-    "label": "manual"
+    "label": "fix round 1"
   },
   "history": [
     {
@@ -1582,6 +1606,16 @@
       "at": "2026-11-26T19:20:42+00:00",
       "label": "deploy fix",
       "summary": "152 passed"
+    },
+    {
+      "at": "2026-11-26T19:34:48+00:00",
+      "label": "manual",
+      "summary": "152 passed"
+    },
+    {
+      "at": "2026-11-26T19:39:45+00:00",
+      "label": "CR-001",
+      "summary": "152 passed, 3 failed"
     }
   ],
   "fix_rounds": [
@@ -1626,7 +1660,28 @@
       ],
       "before": "148 passed, 4 failed",
       "after": "152 passed"
+    },
+    {
+      "round": 1,
+      "at": "2026-11-26T19:40:11+00:00",
+      "analysis": "All three failures come from the tests, not the code: they assert list lines containing a double space (\"2  [ ] Write report\", \"1  [ ] Buy milk\", \"1  [x] Buy milk\"), while the implementation prints the single-space form (\"2 [ ] Write report\"). REQ-020 and the CR-001 regression clauses explicitly require exactly one space between id, done indicator and title (\"<id> <done indicator> <title>\"), so the code is correct and the tests encode the old buggy CR-001 spacing. The fix is to correct the expected strings in the two test files; no production change is needed.",
+      "fixes": [
+        {
+          "path": "tests/test_delete_task.py",
+          "target": "test",
+          "reason": "REQ-020 (and the CR-001 regression clauses) require the exact format \"<id> <done indicator> <title>\" with exactly one space between id, indicator and title; the assertions in test_deletion_is_visible_to_a_new_app_instance (line ~151) and test_deleting_a_task_is_still_gone_in_a_second_new_instance (line ~171) demand a double space, i.e. they pin the CR-001 defect instead of the requirement.",
+          "instructions": "In test_deletion_is_visible_to_a_new_app_instance change the expected substring from \"2  [ ] Write report\" (two spaces) to \"2 [ ] Write report\" (one space). In test_deleting_a_task_is_still_gone_in_a_second_new_instance change \"1  [ ] Buy milk\" to \"1 [ ] Buy milk\". Keep the assertions otherwise unchanged (still assert the surviving task is present and the deleted one is absent) so the tests keep checking the same requirement."
+        },
+        {
+          "path": "tests/test_done_undo.py",
+          "target": "test",
+          "reason": "REQ-020/REQ-014 require the listed line to be exactly \"1 [x] Buy milk\"; test_done_flag_persists_across_restart (line ~104) asserts \"1  [x] Buy milk\" with a double space, which the code correctly does not produce.",
+          "instructions": "In test_done_flag_persists_across_restart change the membership check from assert \"1  [x] Buy milk\" in lines to assert \"1 [x] Buy milk\" in lines (single space between id, indicator and title). Leave the rest of the test (second task line, restart behaviour) untouched."
+        }
+      ],
+      "before": "152 passed, 3 failed",
+      "after": "155 passed"
     }
   ],
-  "updated_at": "2026-11-26T19:34:48+00:00"
+  "updated_at": "2026-11-26T19:40:11+00:00"
 }

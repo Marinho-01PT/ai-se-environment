@@ -5,12 +5,12 @@ classDiagram
     +parse_argv(argv: list~str~) dict
     +format_task(task: Task) str
     +print_error(error: TodoError) None
+    +service
   }
   class _ArgumentParser {
     +error(message: str) None
   }
   class TaskService {
-    -JsonTaskRepository repo
     +create_task(title: str) Task
     +list_tasks(filter_flag: str) list~Task~
     +mark_done(task_id: int) Task

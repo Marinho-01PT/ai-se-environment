@@ -148,11 +148,13 @@ def test_deletion_is_visible_to_a_new_app_instance(cli, seed_tasks, task_file):
 
     assert code == 0
     assert "Buy milk" not in out
-    assert "2  [ ] Write report" in out
+    assert "2 [ ] Write report" in out
     assert "No tasks found." not in out
 
 
-def test_deleting_a_task_is_still_gone_in_a_second_new_instance(cli, seed_tasks, task_file, stored_tasks):
+def test_deleting_a_task_is_still_gone_in_a_second_new_instance(
+    cli, seed_tasks, task_file, stored_tasks
+):
     """REQ-014: the removal written by delete survives repeated fresh invocations."""
     seed_tasks(
         {"id": 1, "title": "Buy milk", "done": False},
@@ -168,5 +170,5 @@ def test_deleting_a_task_is_still_gone_in_a_second_new_instance(cli, seed_tasks,
 
     assert code == 0
     assert "Write report" not in out
-    assert "1  [ ] Buy milk" in out
+    assert "1 [ ] Buy milk" in out
     assert _ids(stored_tasks()) == [1]

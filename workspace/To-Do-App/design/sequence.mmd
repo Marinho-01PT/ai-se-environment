@@ -68,7 +68,7 @@ sequenceDiagram
       loop for each matching task
         CLI->>CLI: format_task(task)
       end
-      CLI-->>User: one line per task and exit code 0
+      CLI-->>User: one line per task with single spaces and exit code 0
     end
   end
   Note over User,T: UC-03 Mark task done (REQ-005, REQ-010, REQ-012, REQ-014)

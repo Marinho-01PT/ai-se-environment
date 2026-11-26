@@ -3,6 +3,10 @@
 The tests drive the ``Cli`` directly with a tiny stub service so that no real
 storage is involved: they pin down argument parsing, list rendering, the empty
 state message, error rendering and the process exit codes.
+
+CR-001: REQ-020 requires exactly one space between the id, the done indicator
+and the title ("1 [ ] Buy milk"), so the rendering assertions below are exact
+string comparisons and a regression test drives ``list`` end-to-end.
 """
 
 from __future__ import annotations
@@ -168,13 +172,35 @@ def test_parse_task_id_rejects_a_missing_id():
 # rendering
 # --------------------------------------------------------------------------- #
 def test_format_task_renders_open_and_done_lines():
-    """REQ-020: a task renders as "<id>  [ ] <title>" or "<id>  [x] <title>"."""
+    """REQ-020 (CR-001): a task renders as "<id> [ ] <title>" / "<id> [x] <title>"."""
     cli = _cli()
-    assert cli.format_task(_make_task(1, "Buy milk", done=False)) == "1  [ ] Buy milk"
-    assert (
-        cli.format_task(_make_task(2, "Write report", done=True))
-        == "2  [x] Write report"
+    open_line = cli.format_task(_make_task(1, "Buy milk", done=False))
+    done_line = cli.format_task(_make_task(2, "Write report", done=True))
+
+    assert open_line == "1 [ ] Buy milk"
+    assert done_line == "2 [x] Write report"
+    # Regression for CR-001: no double space anywhere in the rendered line.
+    assert "  " not in open_line
+    assert "  " not in done_line
+
+
+def test_list_renders_tasks_with_exactly_one_space_after_the_id(
+    cli, seed_tasks, make_task
+):
+    """REQ-020 (CR-001): list prints "1 [ ] Buy milk" and "2 [x] Write report"."""
+    seed_tasks(
+        make_task(1, "Buy milk", done=False),
+        make_task(2, "Write report", done=True),
     )
+
+    result = cli.run(["list"])
+
+    assert result.code == 0
+    assert "1 [ ] Buy milk" in result.lines
+    assert "2 [x] Write report" in result.lines
+    assert result.lines == ["1 [ ] Buy milk", "2 [x] Write report"]
+    for line in result.lines:
+        assert "  " not in line
 
 
 def test_list_with_no_tasks_prints_empty_state_message(capsys):

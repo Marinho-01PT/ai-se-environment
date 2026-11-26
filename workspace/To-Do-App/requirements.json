@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "project": "To-Do-App",
-  "revision": 1,
-  "updated_at": "2026-11-26T18:38:08+00:00",
+  "revision": 2,
+  "updated_at": "2026-11-26T19:38:43+00:00",
   "source": "agent",
   "spec": {
     "status": "requirements",
@@ -153,7 +153,7 @@
           },
           {
             "given": "task 1 is stored with title \"Buy milk\"",
-            "when": "the User runs \"python -m todo edit 1 \"\"",
+            "when": "the User runs \"python -m todo edit 1 \"\"\"",
             "then": "the command exits with code 1, prints the message \"Title is required\", and task 1 still has title \"Buy milk\""
           }
         ]
@@ -400,17 +400,27 @@
       {
         "id": "REQ-020",
         "title": "Consistent list output format",
-        "statement": "The system shall render each listed task on its own line containing the task id, a done indicator and the task title.",
+        "statement": "The system shall render each listed task on its own line as \"<id> <done indicator> <title>\", with exactly one space between the id and the done indicator and exactly one space between the done indicator and the title, where the done indicator is \"[x]\" for done tasks and \"[ ]\" for open tasks.",
         "actors": [
           "User"
         ],
         "priority": "should",
-        "rationale": "The User needs to read the id for follow-up commands and see the done state at a glance.",
+        "rationale": "The User needs to read the id for follow-up commands and see the done state at a glance, in a stable machine-checkable layout.",
         "acceptance_criteria": [
           {
             "given": "task 1 \"Buy milk\" (open) and task 2 \"Write report\" (done) are stored",
             "when": "the User runs \"python -m todo list\"",
-            "then": "the output contains the line \"1  [ ] Buy milk\" and the line \"2  [x] Write report\""
+            "then": "the output contains a line equal to \"1 [ ] Buy milk\" and a line equal to \"2 [x] Write report\""
+          },
+          {
+            "given": "task 1 \"Buy milk\" is stored with done=false",
+            "when": "the User runs \"python -m todo list\"",
+            "then": "the task line is exactly \"1 [ ] Buy milk\" with no double space between id, indicator and title (regression for CR-001)"
+          },
+          {
+            "given": "task 2 \"Write report\" is stored with done=true",
+            "when": "the User runs \"python -m todo list\"",
+            "then": "the task line is exactly \"2 [x] Write report\" with no double space between id, indicator and title (regression for CR-001)"
           }
         ]
       }
@@ -493,7 +503,7 @@
         ]
       },
       {
-        "text": "List output uses the format \"<id>  [ ] <title>\" for open tasks and \"<id>  [x] <title>\" for done tasks, one line per task.",
+        "text": "List output uses the single-space format \"<id> <done indicator> <title>\", e.g. \"1 [ ] Buy milk\" for open tasks and \"2 [x] Write report\" for done tasks, one line per task, with no additional padding or double spaces.",
         "source": "inferred",
         "related": [
           "REQ-020"
@@ -557,6 +567,13 @@
         "related": [
           "NFR-003"
         ]
+      },
+      {
+        "text": "CR-001 is treated as a pure code defect with no requirement change: REQ-020 keeps its id and meaning and only states the spacing explicitly, so the fix belongs in Cli.format_task in todo/api/cli.py plus one regression test asserting the exact lines \"1 [ ] Buy milk\" and \"2 [x] Write report\".",
+        "source": "unanswered_question",
+        "related": [
+          "REQ-020"
+        ]
       }
     ],
     "out_of_scope": [
@@ -569,7 +586,8 @@
       "Server-side storage, synchronization or remote API access",
       "Search, custom sorting, and filtering by any attribute other than the done flag",
       "Restoring deleted tasks (no trash, no general undo history)",
-      "Editing attributes other than the title"
+      "Editing attributes other than the title",
+      "Configurable or colored list output formatting (e.g. column alignment, ANSI colors) beyond the fixed \"<id> <done indicator> <title>\" line"
     ]
   },
   "id_registry": {

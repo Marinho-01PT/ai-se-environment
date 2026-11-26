@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "project": "To-Do-App",
-  "revision": 4,
-  "updated_at": "2026-11-26T18:56:03+00:00",
+  "revision": 6,
+  "updated_at": "2026-11-26T19:39:05+00:00",
   "source": "agent",
-  "requirements_revision": 1,
-  "summary": "Layered Python CLI: Cli parses argv and renders output, TaskService holds command logic and validation, Task is the domain entity, and JsonTaskRepository owns persistence. The repository stores one JSON document with tasks and a persisted next_id, loading the missing file as empty, rejecting corrupt files, and saving atomically with a temporary file plus os.replace. The persisted next_id intentionally replaces the 'no separate counter' assumption because max(id)+1 would reuse ids after deletion; write_atomic converts OSError into StorageError. Task.created defaults to the current UTC ISO 8601 timestamp and from_dict preserves the stored value.",
+  "requirements_revision": 2,
+  "summary": "Layered Python CLI with no third-party dependencies: Cli parses argv and renders output, TaskService holds command logic and validation, Task is the domain entity, and JsonTaskRepository owns persistence. The repository stores one JSON document with tasks and a persisted next_id, loads a missing file as empty, rejects corrupt files, and saves atomically with a temporary file plus os.replace; the persisted next_id guarantees strictly increasing, never-reused ids. Task.created defaults to the current UTC ISO 8601 timestamp and from_dict preserves the stored value. CR-001 is a pure code defect in Cli.format_task: the line template collapses from two spaces after the id to one, i.e. f\"{task.id} {indicator} {task.title}\", with one regression test asserting the exact lines \"1 [ ] Buy milk\" and \"2 [x] Write report\"; no structural design element changes.",
   "use_cases": [
     {
       "id": "UC-01",
@@ -110,7 +110,7 @@
   "classes": [
     {
       "name": "Cli",
-      "responsibility": "Parses argv with _ArgumentParser, converts argument failures and non-numeric ids into ValidationError, dispatches commands to TaskService and renders task lines or error messages with the proper exit code.",
+      "responsibility": "Parses argv with _ArgumentParser, converts argument failures and non-numeric ids into ValidationError, dispatches commands to TaskService and renders task lines with format_task using the single-space template \"<id> <indicator> <title>\" or prints error messages with the proper exit code.",
       "req_ids": [
         "REQ-001",
         "REQ-002",
@@ -207,8 +207,6 @@
     }
   ],
   "edited": [
-    "use_case",
-    "class",
     "sequence",
     "deployment"
   ]

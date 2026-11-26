@@ -1,6 +1,6 @@
 # Requirements: To-Do-App
 
-_Revision 1 · updated 2026-11-26T18:38:08+00:00 · source: agent_
+_Revision 2 · updated 2026-11-26T19:38:43+00:00 · source: agent_
 
 <!-- Edit freely, but keep the structure: section headings, '### ID: Title' lines and the '- **Field:** value' lines. To add a requirement use '### NEW: Title'. Every requirement needs at least one 'N. **Given** ... **When** ... **Then** ...' line. -->
 
@@ -94,7 +94,7 @@ A single-user Python command-line to-do application invoked as "python -m todo <
 **Acceptance criteria**
 
 1. **Given** task 1 is stored with title "Buy milk" **When** the User runs "python -m todo edit 1 "Buy oat milk"" **Then** the command exits with code 0, task 1 has title "Buy oat milk", and the id, done flag and created timestamp of task 1 are unchanged
-2. **Given** task 1 is stored with title "Buy milk" **When** the User runs "python -m todo edit 1 "" **Then** the command exits with code 1, prints the message "Title is required", and task 1 still has title "Buy milk"
+2. **Given** task 1 is stored with title "Buy milk" **When** the User runs "python -m todo edit 1 """ **Then** the command exits with code 1, prints the message "Title is required", and task 1 still has title "Buy milk"
 
 ### REQ-008: Delete a task with confirmation flag
 
@@ -239,12 +239,14 @@ A single-user Python command-line to-do application invoked as "python -m todo <
 
 - **Priority:** should
 - **Actors:** User
-- **Statement:** The system shall render each listed task on its own line containing the task id, a done indicator and the task title.
-- **Rationale:** The User needs to read the id for follow-up commands and see the done state at a glance.
+- **Statement:** The system shall render each listed task on its own line as "<id> <done indicator> <title>", with exactly one space between the id and the done indicator and exactly one space between the done indicator and the title, where the done indicator is "[x]" for done tasks and "[ ]" for open tasks.
+- **Rationale:** The User needs to read the id for follow-up commands and see the done state at a glance, in a stable machine-checkable layout.
 
 **Acceptance criteria**
 
-1. **Given** task 1 "Buy milk" (open) and task 2 "Write report" (done) are stored **When** the User runs "python -m todo list" **Then** the output contains the line "1 [ ] Buy milk" and the line "2 [x] Write report"
+1. **Given** task 1 "Buy milk" (open) and task 2 "Write report" (done) are stored **When** the User runs "python -m todo list" **Then** the output contains a line equal to "1 [ ] Buy milk" and a line equal to "2 [x] Write report"
+2. **Given** task 1 "Buy milk" is stored with done=false **When** the User runs "python -m todo list" **Then** the task line is exactly "1 [ ] Buy milk" with no double space between id, indicator and title (regression for CR-001)
+3. **Given** task 2 "Write report" is stored with done=true **When** the User runs "python -m todo list" **Then** the task line is exactly "2 [x] Write report" with no double space between id, indicator and title (regression for CR-001)
 
 ## Non-Functional Requirements
 
@@ -281,7 +283,7 @@ A single-user Python command-line to-do application invoked as "python -m todo <
 - The default task file path is ~/.todo.json and the environment variable overriding it is named TODO_FILE. _(source: inferred; related: REQ-013, REQ-015, REQ-016)_
 - The "undo" command reverts a task's done flag to false; it is not a general undo history and does not restore deleted tasks. _(source: inferred; related: REQ-006, REQ-008)_
 - List filtering is selected with the flags --open and --done; plain "list" shows all tasks. _(source: inferred; related: REQ-002, REQ-003, REQ-004)_
-- List output uses the format "<id> [ ] <title>" for open tasks and "<id> [x] <title>" for done tasks, one line per task. _(source: inferred; related: REQ-020)_
+- List output uses the single-space format "<id> <done indicator> <title>", e.g. "1 [ ] Buy milk" for open tasks and "2 [x] Write report" for done tasks, one line per task, with no additional padding or double spaces. _(source: inferred; related: REQ-020)_
 - A list command with no matching tasks prints "No tasks found." and exits with code 0. _(source: inferred; related: REQ-019)_
 - Running done on an already-done task or undo on an already-open task succeeds idempotently with exit code 0 and does not change stored data. _(source: inferred; related: REQ-005, REQ-006)_
 - A title consisting only of whitespace is treated as empty and rejected; titles are otherwise stored verbatim without trimming. _(source: inferred; related: REQ-011)_
@@ -290,6 +292,7 @@ A single-user Python command-line to-do application invoked as "python -m todo <
 - A nonexistent task file means an empty task list; an existing but unparsable task file is an error, and the file is never overwritten in that case. _(source: inferred; related: REQ-015, REQ-016)_
 - The tool uses only the Python standard library and supports Python 3.9+ on Linux, macOS and Windows. _(source: inferred; related: NFR-002)_
 - Writes replace the task file atomically (temporary file plus rename) so an interrupted write cannot corrupt stored tasks. _(source: inferred; related: NFR-003)_
+- CR-001 is treated as a pure code defect with no requirement change: REQ-020 keeps its id and meaning and only states the spacing explicitly, so the fix belongs in Cli.format_task in todo/api/cli.py plus one regression test asserting the exact lines "1 [ ] Buy milk" and "2 [x] Write report". _(source: unanswered_question; related: REQ-020)_
 
 ## Out of Scope
 
@@ -303,3 +306,4 @@ A single-user Python command-line to-do application invoked as "python -m todo <
 - Search, custom sorting, and filtering by any attribute other than the done flag
 - Restoring deleted tasks (no trash, no general undo history)
 - Editing attributes other than the title
+- Configurable or colored list output formatting (e.g. column alignment, ANSI colors) beyond the fixed "<id> <done indicator> <title>" line

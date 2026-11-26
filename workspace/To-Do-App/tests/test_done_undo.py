@@ -101,5 +101,5 @@ def test_done_flag_persists_across_restart(cli, task_file):
     assert err == ""
     lines = out.splitlines()
     assert len(lines) == 2
-    assert "1  [x] Buy milk" in lines
-    assert "2  [ ] Write report" in lines
+    assert "1 [x] Buy milk" in lines
+    assert "2 [ ] Write report" in lines

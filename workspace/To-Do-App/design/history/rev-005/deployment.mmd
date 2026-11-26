@@ -1,0 +1,19 @@
+flowchart TB
+  subgraph Laptop["User's laptop (Linux, macOS or Windows)"]
+    User["User at the terminal"]
+    subgraph Process["Python 3.9+ process (python -m todo, standard library only)"]
+      CLI["Cli: argparse, output and exit codes"]
+      SVC["TaskService: validation and commands"]
+      REPO["JsonTaskRepository: load, allocate_id, get_next_id and atomic save"]
+    end
+    subgraph Storage["Local file system"]
+      File[("Task file: ~/.todo.json or TODO_FILE with tasks and persisted next_id")]
+      Tmp[("Temporary file in the same directory")]
+    end
+  end
+  User -->|"argv and exit code"| CLI
+  CLI -->|"method calls"| SVC
+  SVC -->|"method calls"| REPO
+  REPO -->|"read UTF-8 JSON tasks and next_id"| File
+  REPO -->|"write full document with tasks and next_id"| Tmp
+  Tmp -->|"atomic os.replace"| File

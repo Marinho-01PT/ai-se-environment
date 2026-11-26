@@ -147,8 +147,8 @@
       }
     ]
   },
-  "design_revision": 4,
-  "requirements_revision": 1,
+  "design_revision": 6,
+  "requirements_revision": 2,
   "files": [
     {
       "path": "todo/domain/errors.py",
@@ -177,8 +177,8 @@
     {
       "path": "todo/api/cli.py",
       "status": "edited",
-      "sha256": "30d03686cef21854b381d8586000817c6629f8df34d8016d4842a420b5495048",
-      "updated_at": "2026-11-26T19:16:40+00:00"
+      "sha256": "493ea4ad22a2d9c6ff6ec0936ef11bdde7a077c2387a04c1e09037aeac8ec5a8",
+      "updated_at": "2026-11-26T19:39:17+00:00"
     },
     {
       "path": "todo/app.py",
@@ -194,5 +194,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-26T19:20:41+00:00"
+  "updated_at": "2026-11-26T19:39:17+00:00"
 }

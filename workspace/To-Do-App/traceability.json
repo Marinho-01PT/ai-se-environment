@@ -1,0 +1,507 @@
+{
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Add a task",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Add task"
+      ],
+      "classes": [
+        "Cli",
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_add_task.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "List all tasks",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "Cli"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_list_tasks.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-003",
+      "title": "List only open tasks",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_list_tasks.py",
+        "tests/test_task_service_unit.py",
+        "tests/test_task_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-004",
+      "title": "List only completed tasks",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_list_tasks.py",
+        "tests/test_task_service_unit.py",
+        "tests/test_task_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-005",
+      "title": "Mark a task as done",
+      "kind": "functional",
+      "use_cases": [
+        "UC-03 Mark task done"
+      ],
+      "classes": [
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_done_undo.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-006",
+      "title": "Mark a task as open again",
+      "kind": "functional",
+      "use_cases": [
+        "UC-04 Mark task open again"
+      ],
+      "classes": [
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_done_undo.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-007",
+      "title": "Edit a task title",
+      "kind": "functional",
+      "use_cases": [
+        "UC-05 Edit task title"
+      ],
+      "classes": [
+        "TaskService",
+        "Task"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_edit_task.py",
+        "tests/test_task_service_unit.py",
+        "tests/test_task_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-008",
+      "title": "Delete a task with confirmation flag",
+      "kind": "functional",
+      "use_cases": [
+        "UC-06 Delete task with confirmation"
+      ],
+      "classes": [
+        "Cli",
+        "TaskService"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_delete_task.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-009",
+      "title": "Refuse deletion without confirmation flag",
+      "kind": "functional",
+      "use_cases": [
+        "UC-06 Delete task with confirmation"
+      ],
+      "classes": [
+        "Cli",
+        "_ArgumentParser",
+        "TaskService",
+        "ValidationError"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/errors.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_delete_task.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-010",
+      "title": "Report unknown task id",
+      "kind": "functional",
+      "use_cases": [
+        "UC-03 Mark task done",
+        "UC-04 Mark task open again",
+        "UC-05 Edit task title",
+        "UC-06 Delete task with confirmation"
+      ],
+      "classes": [
+        "TaskService",
+        "TodoError",
+        "TaskNotFoundError"
+      ],
+      "code_files": [
+        "todo/domain/errors.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py",
+        "tests/test_error_handling.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-011",
+      "title": "Reject invalid titles",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Add task",
+        "UC-05 Edit task title"
+      ],
+      "classes": [
+        "TaskService",
+        "Task",
+        "ValidationError"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/errors.py",
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_add_task.py",
+        "tests/test_edit_task.py",
+        "tests/test_task_service_unit.py",
+        "tests/test_task_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-012",
+      "title": "Reject missing or non-numeric task id",
+      "kind": "functional",
+      "use_cases": [
+        "UC-03 Mark task done",
+        "UC-04 Mark task open again",
+        "UC-05 Edit task title",
+        "UC-06 Delete task with confirmation"
+      ],
+      "classes": [
+        "Cli",
+        "_ArgumentParser",
+        "ValidationError"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/errors.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py",
+        "tests/test_error_handling.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-013",
+      "title": "Configurable JSON storage location",
+      "kind": "functional",
+      "use_cases": [
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "JsonTaskRepository"
+      ],
+      "code_files": [
+        "todo/__main__.py",
+        "todo/app.py",
+        "todo/persistence/json_repository.py"
+      ],
+      "test_files": [
+        "tests/conftest.py",
+        "tests/test_json_repository_unit.py",
+        "tests/test_storage.py"
+      ]
+    },
+    {
+      "req_id": "REQ-014",
+      "title": "Persist changes across restarts",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Add task",
+        "UC-03 Mark task done",
+        "UC-04 Mark task open again",
+        "UC-05 Edit task title",
+        "UC-06 Delete task with confirmation",
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "TaskService",
+        "JsonTaskRepository"
+      ],
+      "code_files": [
+        "todo/__main__.py",
+        "todo/app.py",
+        "todo/domain/task.py",
+        "todo/persistence/json_repository.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/conftest.py",
+        "tests/test_add_task.py",
+        "tests/test_delete_task.py",
+        "tests/test_done_undo.py",
+        "tests/test_edit_task.py",
+        "tests/test_json_repository_unit.py",
+        "tests/test_list_tasks.py",
+        "tests/test_storage.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-015",
+      "title": "Treat a missing task file as an empty list",
+      "kind": "functional",
+      "use_cases": [
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "JsonTaskRepository"
+      ],
+      "code_files": [
+        "todo/app.py",
+        "todo/persistence/json_repository.py"
+      ],
+      "test_files": [
+        "tests/test_json_repository_unit.py",
+        "tests/test_storage.py"
+      ]
+    },
+    {
+      "req_id": "REQ-016",
+      "title": "Refuse to operate on a corrupt task file",
+      "kind": "functional",
+      "use_cases": [
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "JsonTaskRepository",
+        "TodoError",
+        "StorageError"
+      ],
+      "code_files": [
+        "todo/domain/errors.py",
+        "todo/domain/task.py",
+        "todo/persistence/json_repository.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py",
+        "tests/test_json_repository_unit.py",
+        "tests/test_storage.py"
+      ]
+    },
+    {
+      "req_id": "REQ-017",
+      "title": "Record the creation timestamp",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Add task"
+      ],
+      "classes": [
+        "TaskService",
+        "Task"
+      ],
+      "code_files": [
+        "todo/domain/task.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_add_task.py",
+        "tests/test_task_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-018",
+      "title": "Assign strictly increasing, never reused ids",
+      "kind": "functional",
+      "use_cases": [
+        "UC-01 Add task",
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "TaskService",
+        "JsonTaskRepository"
+      ],
+      "code_files": [
+        "todo/domain/task.py",
+        "todo/persistence/json_repository.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_add_task.py",
+        "tests/test_delete_task.py",
+        "tests/test_json_repository_unit.py",
+        "tests/test_storage.py"
+      ]
+    },
+    {
+      "req_id": "REQ-019",
+      "title": "Empty list output",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "Cli"
+      ],
+      "code_files": [
+        "todo/api/cli.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py",
+        "tests/test_list_tasks.py",
+        "tests/test_task_service_unit.py"
+      ]
+    },
+    {
+      "req_id": "REQ-020",
+      "title": "Consistent list output format",
+      "kind": "functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "Cli",
+        "Task"
+      ],
+      "code_files": [
+        "todo/api/cli.py",
+        "todo/domain/task.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py",
+        "tests/test_list_tasks.py"
+      ]
+    },
+    {
+      "req_id": "NFR-001",
+      "title": "List performance",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-02 List tasks"
+      ],
+      "classes": [
+        "TaskService",
+        "JsonTaskRepository"
+      ],
+      "code_files": [
+        "todo/persistence/json_repository.py",
+        "todo/services/task_service.py"
+      ],
+      "test_files": [
+        "tests/test_list_tasks.py"
+      ]
+    },
+    {
+      "req_id": "NFR-002",
+      "title": "No third-party dependencies",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "Cli"
+      ],
+      "code_files": [
+        "todo/__main__.py",
+        "todo/api/cli.py"
+      ],
+      "test_files": [
+        "tests/test_cli_unit.py"
+      ]
+    },
+    {
+      "req_id": "NFR-003",
+      "title": "Write safety",
+      "kind": "non_functional",
+      "use_cases": [
+        "UC-07 Load and persist task file"
+      ],
+      "classes": [
+        "JsonTaskRepository",
+        "StorageError"
+      ],
+      "code_files": [
+        "todo/domain/errors.py",
+        "todo/persistence/json_repository.py"
+      ],
+      "test_files": [
+        "tests/test_json_repository_unit.py",
+        "tests/test_storage.py"
+      ]
+    }
+  ]
+}

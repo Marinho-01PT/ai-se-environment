@@ -1,0 +1,294 @@
+sequenceDiagram
+  actor User as User
+  participant CLI as Cli
+  participant P as _ArgumentParser
+  participant S as TaskService
+  participant R as JsonTaskRepository
+  participant T as Task
+  Note over User,T: UC-01 Add task (REQ-001, REQ-011, REQ-014, REQ-017, REQ-018)
+  User->>CLI: python -m todo add Buy milk
+  CLI->>CLI: parse_argv(argv)
+  CLI->>S: create_task(title)
+  S->>R: load()
+  alt task file corrupt
+    R-->>S: StorageError
+    S-->>CLI: StorageError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else task file valid or missing
+    R-->>S: tasks
+    S->>R: allocate_id()
+    R-->>S: new_id
+    S->>T: Task(new_id, title, None)
+    alt title empty or whitespace only or longer than 200 characters
+      T-->>S: ValidationError
+      S-->>CLI: ValidationError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else title valid
+      T-->>S: task
+      S->>R: get_next_id()
+      R-->>S: next_id
+      S->>R: save(tasks, next_id)
+      R->>R: write_atomic(payload)
+      alt OSError during write
+        R-->>S: StorageError
+        S-->>CLI: StorageError
+        CLI->>CLI: print_error(error)
+        CLI-->>User: error message and exit code 1
+      else write succeeded
+        R-->>S: None
+        S-->>CLI: Task
+        CLI->>CLI: format_task(task)
+        CLI-->>User: confirmation line and exit code 0
+      end
+    end
+  end
+  Note over User,T: UC-02 List tasks (REQ-002, REQ-003, REQ-004, REQ-019, REQ-020)
+  User->>CLI: python -m todo list --open
+  CLI->>CLI: parse_argv(argv)
+  CLI->>S: list_tasks(filter_flag)
+  S->>R: load()
+  alt task file corrupt
+    R-->>S: StorageError
+    S-->>CLI: StorageError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else task file valid or missing
+    R-->>S: tasks
+    loop for each loaded task
+      S->>T: matches(filter_flag)
+      T-->>S: bool
+    end
+    alt no matching tasks
+      S-->>CLI: empty list
+      CLI-->>User: No tasks found. and exit code 0
+    else matching tasks
+      S-->>CLI: list of tasks
+      loop for each matching task
+        CLI->>CLI: format_task(task)
+      end
+      CLI-->>User: one line per task with single spaces and exit code 0
+    end
+  end
+  Note over User,T: UC-03 Mark task done (REQ-005, REQ-010, REQ-012, REQ-014)
+  User->>CLI: python -m todo done 3
+  CLI->>CLI: parse_argv(argv)
+  alt id missing or not an integer
+    CLI->>P: error(message)
+    P-->>CLI: ValidationError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else id parsed
+    CLI->>S: mark_done(task_id)
+    S->>R: load()
+    alt task file corrupt
+      R-->>S: StorageError
+      S-->>CLI: StorageError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else task file valid or missing
+      R-->>S: tasks
+      alt id does not exist
+        S-->>CLI: TaskNotFoundError
+        CLI->>CLI: print_error(error)
+        CLI-->>User: error naming the id and exit code 1
+      else id exists
+        S->>T: set_done(True)
+        S->>R: get_next_id()
+        R-->>S: next_id
+        S->>R: save(tasks, next_id)
+        R->>R: write_atomic(payload)
+        alt OSError during write
+          R-->>S: StorageError
+          S-->>CLI: StorageError
+          CLI->>CLI: print_error(error)
+          CLI-->>User: error message and exit code 1
+        else write succeeded
+          R-->>S: None
+          S-->>CLI: Task
+          CLI-->>User: confirmation line and exit code 0
+        end
+      end
+    end
+  end
+  Note over User,T: UC-04 Mark task open again (REQ-006, REQ-010, REQ-012, REQ-014)
+  User->>CLI: python -m todo undo 3
+  CLI->>CLI: parse_argv(argv)
+  alt id missing or not an integer
+    CLI->>P: error(message)
+    P-->>CLI: ValidationError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else id parsed
+    CLI->>S: mark_open(task_id)
+    S->>R: load()
+    alt task file corrupt
+      R-->>S: StorageError
+      S-->>CLI: StorageError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else task file valid or missing
+      R-->>S: tasks
+      alt id does not exist
+        S-->>CLI: TaskNotFoundError
+        CLI->>CLI: print_error(error)
+        CLI-->>User: error naming the id and exit code 1
+      else id exists
+        S->>T: set_done(False)
+        S->>R: get_next_id()
+        R-->>S: next_id
+        S->>R: save(tasks, next_id)
+        R->>R: write_atomic(payload)
+        alt OSError during write
+          R-->>S: StorageError
+          S-->>CLI: StorageError
+          CLI->>CLI: print_error(error)
+          CLI-->>User: error message and exit code 1
+        else write succeeded
+          R-->>S: None
+          S-->>CLI: Task
+          CLI-->>User: confirmation line and exit code 0
+        end
+      end
+    end
+  end
+  Note over User,T: UC-05 Edit task title (REQ-007, REQ-010, REQ-011, REQ-012, REQ-014)
+  User->>CLI: python -m todo edit 3 Buy oat milk
+  CLI->>CLI: parse_argv(argv)
+  alt id missing or not an integer
+    CLI->>P: error(message)
+    P-->>CLI: ValidationError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else id parsed
+    CLI->>S: edit_title(task_id, new_title)
+    S->>R: load()
+    alt task file corrupt
+      R-->>S: StorageError
+      S-->>CLI: StorageError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else task file valid or missing
+      R-->>S: tasks
+      alt id does not exist
+        S-->>CLI: TaskNotFoundError
+        CLI->>CLI: print_error(error)
+        CLI-->>User: error naming the id and exit code 1
+      else id exists
+        S->>T: validate_title(new_title)
+        alt title empty or whitespace only or longer than 200 characters
+          T-->>S: ValidationError
+          S-->>CLI: ValidationError
+          CLI->>CLI: print_error(error)
+          CLI-->>User: error message and exit code 1
+        else title valid
+          S->>T: set_title(new_title)
+          S->>R: get_next_id()
+          R-->>S: next_id
+          S->>R: save(tasks, next_id)
+          R->>R: write_atomic(payload)
+          alt OSError during write
+            R-->>S: StorageError
+            S-->>CLI: StorageError
+            CLI->>CLI: print_error(error)
+            CLI-->>User: error message and exit code 1
+          else write succeeded
+            R-->>S: None
+            S-->>CLI: Task
+            CLI-->>User: confirmation line and exit code 0
+          end
+        end
+      end
+    end
+  end
+  Note over User,T: UC-06 Delete task with confirmation (REQ-008, REQ-009, REQ-010, REQ-012, REQ-014)
+  User->>CLI: python -m todo delete 3 --yes
+  CLI->>CLI: parse_argv(argv)
+  alt id missing or not an integer
+    CLI->>P: error(message)
+    P-->>CLI: ValidationError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else id parsed
+    CLI->>S: delete_task(task_id, confirmed)
+    alt confirmed is false
+      S-->>CLI: ValidationError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else confirmed is true
+      S->>R: load()
+      alt task file corrupt
+        R-->>S: StorageError
+        S-->>CLI: StorageError
+        CLI->>CLI: print_error(error)
+        CLI-->>User: error message and exit code 1
+      else task file valid or missing
+        R-->>S: tasks
+        alt id does not exist
+          S-->>CLI: TaskNotFoundError
+          CLI->>CLI: print_error(error)
+          CLI-->>User: error naming the id and exit code 1
+        else id exists
+          S->>R: get_next_id()
+          R-->>S: next_id
+          S->>R: save(tasks, next_id)
+          R->>R: write_atomic(payload)
+          alt OSError during write
+            R-->>S: StorageError
+            S-->>CLI: StorageError
+            CLI->>CLI: print_error(error)
+            CLI-->>User: error message and exit code 1
+          else write succeeded
+            R-->>S: None
+            S-->>CLI: None
+            CLI-->>User: confirmation line and exit code 0
+          end
+        end
+      end
+    end
+  end
+  Note over User,T: UC-07 Load and persist task file (REQ-013, REQ-014, REQ-015, REQ-016, REQ-018, NFR-002, NFR-003)
+  User->>CLI: python -m todo add Buy milk
+  CLI->>S: create_task(title)
+  S->>R: resolve_path()
+  R-->>S: path from TODO_FILE or ~/.todo.json
+  S->>R: load()
+  alt file missing
+    R-->>S: empty list and _next_id set to 1
+    S->>R: get_next_id()
+    R-->>S: next_id
+    S->>R: save(tasks, next_id)
+    R->>R: write_atomic(payload)
+    alt OSError during write
+      R-->>S: StorageError
+      S-->>CLI: StorageError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else write succeeded
+      R-->>S: None
+      S-->>CLI: Task
+      CLI-->>User: confirmation line and exit code 0
+    end
+  else file exists but invalid JSON or bad task record
+    R-->>S: StorageError
+    S-->>CLI: StorageError
+    CLI->>CLI: print_error(error)
+    CLI-->>User: error message and exit code 1
+  else file valid
+    R-->>S: tasks and _next_id set from stored next_id or max id plus 1
+    S->>R: get_next_id()
+    R-->>S: next_id
+    S->>R: save(tasks, next_id)
+    R->>R: write_atomic(payload)
+    alt OSError during write
+      R-->>S: StorageError
+      S-->>CLI: StorageError
+      CLI->>CLI: print_error(error)
+      CLI-->>User: error message and exit code 1
+    else write succeeded
+      R-->>S: None
+      S-->>CLI: Task
+      CLI-->>User: confirmation line and exit code 0
+    end
+  end

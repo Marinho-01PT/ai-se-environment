@@ -21,12 +21,12 @@ from typing import Any, Sequence, Tuple
 from todo.api.cli import Cli
 from todo.app import create_app
 
-OPEN_MILK_LINE = "1  [ ] Buy milk"
-DONE_REPORT_LINE = "2  [x] Write report"
-DONE_MILK_LINE = "1  [x] Buy milk"
-OPEN_REPORT_LINE = "2  [ ] Write report"
+OPEN_MILK_LINE = "1 [ ] Buy milk"
+DONE_REPORT_LINE = "2 [x] Write report"
+DONE_MILK_LINE = "1 [x] Buy milk"
+OPEN_REPORT_LINE = "2 [ ] Write report"
 EMPTY_MESSAGE = "No tasks found."
-TASK_LINE_PATTERN = re.compile(r"^\d+  \[[ x]\] .+$")
+TASK_LINE_PATTERN = re.compile(r"^\d+ \[[ x]\] .+$")
 
 
 # --------------------------------------------------------------------------- #
@@ -127,7 +127,7 @@ def test_list_done_shows_only_completed_tasks(cli, seed_tasks, make_task):
 # REQ-020 - consistent list output format
 # --------------------------------------------------------------------------- #
 def test_list_renders_exact_line_format(cli, seed_tasks, make_task):
-    """REQ-020: open tasks render as "1  [ ] Buy milk", done ones as "2  [x] Write report"."""
+    """REQ-020: open tasks render as "1 [ ] Buy milk", done ones as "2 [x] Write report"."""
     _seed_open_milk_and_done_report(seed_tasks, make_task)
 
     result = cli.run(["list"])
@@ -135,6 +135,26 @@ def test_list_renders_exact_line_format(cli, seed_tasks, make_task):
     assert result.code == 0
     assert OPEN_MILK_LINE in result.lines
     assert DONE_REPORT_LINE in result.lines
+
+
+def test_open_task_line_has_single_space_separators(cli, seed_tasks, make_task):
+    """REQ-020: an open task renders exactly as "1 [ ] Buy milk" (regression for CR-001)."""
+    seed_tasks(make_task(1, "Buy milk", done=False))
+
+    result = cli.run(["list"])
+
+    assert result.code == 0
+    assert result.lines == [OPEN_MILK_LINE]
+
+
+def test_done_task_line_has_single_space_separators(cli, seed_tasks, make_task):
+    """REQ-020: a done task renders exactly as "2 [x] Write report" (regression for CR-001)."""
+    seed_tasks(make_task(2, "Write report", done=True))
+
+    result = cli.run(["list"])
+
+    assert result.code == 0
+    assert result.lines == [DONE_REPORT_LINE]
 
 
 def test_every_listed_task_is_one_line_with_id_marker_and_title(cli, seed_tasks, make_task):

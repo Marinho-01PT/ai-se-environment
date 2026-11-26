@@ -292,12 +292,13 @@ class Cli:
     # ------------------------------------------------------------------
     @staticmethod
     def format_task(task: Task) -> str:
-        """Render one task as ``"<id>  [ ] <title>"`` or ``"<id>  [x] <title>"``.
+        """Render one task as ``"<id> [ ] <title>"`` or ``"<id> [x] <title>"``.
 
-        Implements the list format of REQ-020.
+        Implements the list format of REQ-020 with exactly one space between
+        the id, the done indicator and the title (regression fix for CR-001).
         """
         indicator = "[x]" if task.done else "[ ]"
-        return f"{task.id}  {indicator} {task.title}"
+        return f"{task.id} {indicator} {task.title}"
 
     @staticmethod
     def print_error(error: TodoError) -> None:

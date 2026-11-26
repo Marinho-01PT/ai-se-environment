@@ -3,10 +3,11 @@ sequenceDiagram
   participant UI as FrontendApp
   participant Board as DepartureBoardService
   participant Repo as DepartureRepository
+  participant Stats as DelayStatsRepository
   participant WS as WebSocketHub
   participant Bus as RedisBus
-  Note over Rider,Bus: UC-07 View live board and stale indicator (REQ-021, REQ-022, REQ-023, REQ-025)
-  Rider->>UI: select station
+  Note over Rider,Bus: UC-07 View live departure board and stale indicator (REQ-021, REQ-022, REQ-023, REQ-025)
+  Rider->>UI: select_station(station_id)
   UI->>Board: get_departures(station_id)
   Board->>Repo: find_upcoming(station_id, 30)
   Repo-->>Board: departures
@@ -15,7 +16,13 @@ sequenceDiagram
   Board->>Board: is_stale(last_success_at)
   Board-->>UI: board with is_stale
   UI->>UI: render_board(board)
-  UI->>WS: connect(client_id, station_id)
+  Note over Rider,Stats: UC-06 Compute delay statistics (REQ-016)
+  UI->>Board: get_delay_stats(station_id, 24)
+  Board->>Stats: hourly_stats(station_id, 24)
+  Stats-->>Board: stats
+  Board-->>UI: stats
+  UI->>UI: render_chart(stats)
+  UI->>WS: connect(client_id, station_id, websocket)
   WS->>Board: station_exists(station_id)
   alt station not configured
     WS-->>UI: on_ws_close(4404)
@@ -27,6 +34,8 @@ sequenceDiagram
     WS->>WS: send_snapshot(client_id, board)
     WS-->>UI: on_ws_message(board)
     UI->>UI: render_board(board)
+    WS->>Bus: subscribe_station(station_id, on_redis_message)
+    Note over Bus: one listener per station channel
     loop each Redis update
       Bus->>WS: on_redis_message(station_id, message)
       WS->>WS: broadcast_update(station_id, message)
@@ -34,7 +43,10 @@ sequenceDiagram
       UI->>UI: on_ws_message(message)
       UI->>UI: update_stale_indicator()
     end
-    opt stale threshold exceeded
+    opt last client disconnects
+      WS->>Bus: unsubscribe_station(station_id)
+    end
+    opt no message for 90 seconds
       UI->>UI: update_stale_indicator()
     end
   end

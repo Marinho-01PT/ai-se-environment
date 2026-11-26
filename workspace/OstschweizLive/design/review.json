@@ -1,0 +1,168 @@
+{
+  "design_revision": 1,
+  "created_at": "2026-11-26T21:08:39+00:00",
+  "assessment": "The design is well layered and covers almost all requirements at the class and use-case level, with a clear split between ingest (normalize + persist + publish) and API (read model + fan-out). The main risks are on the ingest side: delay statistics are never written by anything, the Redis→WebSocket receive path is implied rather than modelled, and null/cancellation handling is not expressible with the declared signatures. There are also several wiring gaps (retention job, uniqueness/index for dedup and latency) that would leave generated code either non-functional or failing NFR targets.",
+  "suggestions": [
+    {
+      "id": "S-01",
+      "source": "review",
+      "category": "requirements_coverage",
+      "severity": "high",
+      "title": "Wire DelayStatsRepository into ingest",
+      "rationale": "DelayStatsRepository exists with record_departures() and hourly_stats(), and DepartureBoardService queries it, but no class ever calls record_departures: IngestService only depends on DepartureRepository and RedisBus. As drawn, GET /stats/delays would always return empty data, breaking REQ-016, REQ-024 and the aggregation half of NFR-009.",
+      "proposed_change": "Add relation IngestService --> DelayStatsRepository (records) and call delay_stats_repository.record_departures(departures) in IngestService.poll_station after upsert_departures(). Alternatively drop record_departures and implement DelayStatsRepository.hourly_stats() as a GROUP BY over the departures table (date_trunc('hour', planned_departure), line) filtered by station_id, cancelled = false and delay_seconds IS NOT NULL; pick one and state it in the class diagram. Also add the DepartureBoardService.get_delay_stats() call to the sequence diagram as a new interaction (UC-06) so the /stats/delays route is modelled end to end.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-016",
+        "REQ-024",
+        "NFR-009"
+      ],
+      "status": "applied",
+      "applied_in": 2
+    },
+    {
+      "id": "S-02",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "high",
+      "title": "Make null prognosis and cancellation expressible in signatures",
+      "rationale": "REQ-004 requires a null delay when prognosis is absent and REQ-005 requires cancelled departures without delay statistics. The design declares DepartureNormalizer.compute_delay(planned, prognosis) -> int and Departure.delay_seconds: int, so the required 'no delay' state cannot be represented and normalize() would raise or invent a value. The normalizer also returns datetime objects while to_utc_iso() returns strings, leaving REQ-003's 'Z'-suffixed UTC contract ambiguous.",
+      "proposed_change": "Change to Departure.delay_seconds: Optional[int] and Departure.expected_departure: Optional[datetime]; change DepartureNormalizer.compute_delay(planned: datetime, prognosis: Optional[datetime]) -> Optional[int] returning None when prognosis is None or cancelled is true; keep Departure times as timezone-aware UTC datetimes and make to_utc_iso() the single serializer used by DepartureBoardService.get_departures() and RedisBus.publish_change() so every emitted timestamp ends in 'Z'. Add a has_real_time derivation (prognosis is not None and not cancelled) to DepartureNormalizer.normalize().",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-014"
+      ],
+      "status": "applied",
+      "applied_in": 2
+    },
+    {
+      "id": "S-03",
+      "source": "review",
+      "category": "consistency",
+      "severity": "high",
+      "title": "Model the Redis receive path and per-station subscription count",
+      "rationale": "The sequence diagram shows Bus->>WS: on_redis_message(station_id, message), but RedisBus only declares publish_change/subscribe_station/unsubscribe_station with no way to deliver a message, so WebSocketHub.on_redis_message() is never invoked by generated code and REQ-018 cannot work. NFR-001's 'at most one Redis subscription per station' also cannot be enforced because no client count is kept.",
+      "proposed_change": "Change RedisBus.subscribe_station(station_id: str, handler: Callable[[str, dict], None]) -> None and unsubscribe_station(station_id: str) -> None, with an internal per-station subscription registry that starts one background listener task per channel and invokes handler. In WebSocketHub add attributes `clients_by_station: dict[str, set[str]]` and `subscription_refcounts: dict[str, int]`; connect() increments the count and subscribes only on 0->1, disconnect() decrements and unsubscribes on 1->0, and connect() registers self.on_redis_message as the handler. Update the sequence diagram to show WS->>Bus: subscribe_station(station_id, on_redis_message) and the matching unsubscribe on last disconnect.",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-018",
+        "REQ-020",
+        "NFR-001"
+      ],
+      "status": "applied",
+      "applied_in": 2
+    },
+    {
+      "id": "S-04",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Add an upstream failure type and explicit breaker state",
+      "rationale": "StationboardClient.fetch_stationboard() declares no failure mode and BackoffCircuitBreaker only exposes allow_request/record_success/record_failure with no state, so REQ-009/REQ-010 (5 consecutive failures, 60 s open, exactly one probe) and NFR-005 (survive 100 consecutive failures) have nothing concrete to implement or test against.",
+      "proposed_change": "Add exception class `StationboardUnavailable` raised by StationboardClient.fetch_stationboard() on non-2xx responses, timeouts and transport errors (timeout from timeout_seconds = 10). Add to BackoffCircuitBreaker the attributes `consecutive_failures: dict[str, int]`, `state: dict[str, str]` (closed/open/half_open), `opened_at: dict[str, float]` and `probe_in_flight: dict[str, bool]`; allow_request() returns False while open and before open_seconds elapse, returns True exactly once in half_open (setting probe_in_flight), and record_success()/record_failure() reset counters and close the circuit only on a successful probe. IngestService.poll_station(station_id) wraps fetch in try/except StationboardUnavailable and forwards to record_failure(); the per-station loop keeps its own schedule so other stations are unaffected (REQ-011).",
+      "affects": [
+        "class",
+        "sequence"
+      ],
+      "req_ids": [
+        "REQ-002",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "NFR-005"
+      ],
+      "status": "applied",
+      "applied_in": 2
+    },
+    {
+      "id": "S-05",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Schedule and deploy RetentionJob",
+      "rationale": "RetentionJob is declared with run()/purge_departures()/purge_aggregates() for NFR-009, but nothing triggers it and it has no node in the deployment diagram, so the retention requirement would not be realised by generated code.",
+      "proposed_change": "Add a trigger: either IngestService owns `retention_interval_seconds` and starts an asyncio task calling RetentionJob.run() at a fixed interval, or add a `retention-job` container in the deployment diagram reusing the same image with its own schedule. Show the chosen option in the deployment diagram and add the relation IngestService --> RetentionJob (schedules) or RetentionJob --> DepartureRepository / DelayStatsRepository in the deployment node. Make the 7-day and 90-day cutoffs configurable attributes on RetentionJob.",
+      "affects": [
+        "class",
+        "deployment"
+      ],
+      "req_ids": [
+        "NFR-009",
+        "REQ-026"
+      ],
+      "status": "applied",
+      "applied_in": 3
+    },
+    {
+      "id": "S-06",
+      "source": "review",
+      "category": "missing_element",
+      "severity": "medium",
+      "title": "Specify dedup uniqueness and board index in the repository contract",
+      "rationale": "REQ-006 requires an update-instead-of-insert on (station_id, line, destination, planned_departure UTC) and NFR-002 requires p95 <= 300 ms over 50000 rows, but DepartureRepository.upsert_departures()/find_upcoming() carry no constraint or ordering guarantees, so the generated SQL could duplicate rows or do a sequential scan; REQ-014's ascending sort and 30-row limit are also unstated.",
+      "proposed_change": "State in DepartureRepository's responsibility that the departure table has a UNIQUE constraint on (station_id, line, destination, planned_departure) with `INSERT ... ON CONFLICT ... DO UPDATE` in upsert_departures(), plus an index on (station_id, planned_departure). Define find_upcoming(station_id, limit) as WHERE station_id = :id AND planned_departure >= now() ORDER BY planned_departure ASC LIMIT :limit. Rename upsert_departures() -> upsert_departures(departures) -> list[Departure] with the docstring 'returns only rows whose delay_seconds, expected_departure or cancelled actually changed' so IngestService's use of the return value for RedisBus.publish_change() (REQ-008) is unambiguous.",
+      "affects": [
+        "class"
+      ],
+      "req_ids": [
+        "REQ-006",
+        "REQ-008",
+        "REQ-014",
+        "NFR-002"
+      ],
+      "status": "applied",
+      "applied_in": 3
+    },
+    {
+      "id": "S-07",
+      "source": "review",
+      "category": "coupling",
+      "severity": "medium",
+      "title": "Decouple HealthService from the query repositories",
+      "rationale": "HealthService depends on DepartureRepository and RedisBus to test reachability, which makes a health probe run business queries and ties REQ-033 to two unrelated classes; it is also unclear which service hosts it, since REQ-033 needs health on both api-service and ingest-service.",
+      "proposed_change": "Introduce a thin `DependencyProbe` (or `Connections`) class holding the Postgres pool and Redis client, with `ping_postgres() -> bool` and `ping_redis() -> bool`. Change HealthService to depend on DependencyProbe and expose `check() -> dict` returning {\"postgres\": bool, \"redis\": bool, \"status\": \"ok\"|\"degraded\"}; remove the HealthService --> DepartureRepository and HealthService --> RedisBus relations; drop IngestService.health() and have both containers expose GET /health via HealthService.check(). Show the /health route on both containers in the deployment diagram.",
+      "affects": [
+        "class",
+        "deployment"
+      ],
+      "req_ids": [
+        "REQ-033"
+      ],
+      "status": "applied",
+      "applied_in": 3
+    },
+    {
+      "id": "S-08",
+      "source": "review",
+      "category": "coupling",
+      "severity": "low",
+      "title": "Remove the WebSocketHub to FrontendApp class edge",
+      "rationale": "WebSocketHub --> FrontendApp : sends and FrontendApp --> WebSocketHub : WebSocket model a browser-side UI class as a dependency of a server class, which is not implementable in the API process and blurs the process boundary; it also hides the fact that hub sends over a connection handle, not to a UI object.",
+      "proposed_change": "Delete both WebSocketHub --> FrontendApp and FrontendApp --> WebSocketHub edges from the class diagram. Give WebSocketHub the attributes `connections: dict[str, WebSocket]` and change the messages to `connect(client_id: str, station_id: str, websocket: WebSocket) -> None`, `send_snapshot(client_id: str, board: dict) -> None` (implemented as a JSON send on connections[client_id]) and `broadcast_update(station_id: str, message: dict) -> None`; keep FrontendApp as the browser-side class with on_ws_message/on_ws_close and note in the deployment diagram that the browser talks to the API container over HTTP/WebSocket only.",
+      "affects": [
+        "class",
+        "sequence",
+        "deployment"
+      ],
+      "req_ids": [
+        "REQ-017",
+        "REQ-018",
+        "NFR-001"
+      ],
+      "status": "applied",
+      "applied_in": 3
+    }
+  ]
+}

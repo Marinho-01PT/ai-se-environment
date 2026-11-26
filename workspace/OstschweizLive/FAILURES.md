@@ -80,3 +80,36 @@ consistency warnings. The deployment diagram models all five containers correctl
 - **Root cause category:** tooling/environment limit
 - **Resolution:** unresolved, expected to surface in P4 (plan) and P6 (compose).
 - **Human intervention needed?** probably
+
+## P3 Design refinement (3 LLM calls: 1 review 27 s + 2 apply 113 s / 48 s, design rev 3, approved)
+
+Result: the deterministic lint found nothing; the LLM review returned 8 suggestions
+(3 high, 4 medium, 1 low), all concrete and in scope. **S-01 found the defect from F-07 on its
+own** (stats never recorded), rated high. All 8 were accepted and applied in two batches of 4
+(lesson from the Calendar-App run, where a batch of 10 lost 7). After each batch every change
+was checked by hand in the Mermaid source: all 8 had landed, lint clean, no consistency
+warnings. Design now has 17 classes (+`StationboardUnavailable`, +`DependencyProbe`).
+
+F-07 → resolved by S-01 (no human hint needed). F-08 partly addressed: the deployment diagram
+now names the classes per container.
+
+### F-09: "applied" status does not mean the change is in the design
+- **What I tried:** confirm that accepted suggestions were applied.
+- **What happened:** `sync_applied` marks a suggestion as applied as soon as any design revision follows the feedback. It does not check the content. Here all 8 really were applied, but this was only known after a manual grep of every change; the tool would also show "applied" for a silently ignored suggestion.
+- **Root cause category:** other (tool trusts the model)
+- **Resolution:** worked around by manual verification; not fixed in the tool.
+- **Human intervention needed?** yes (manual check per suggestion)
+
+### F-10: Unrequested edits and a leftover of the same smell
+- **What I tried:** compare revision 1 → 2 → 3 for changes outside the accepted suggestions.
+- **What happened:** batch 1 (S-01..S-04, none about deployment) also rewrote labels in the deployment diagram and already placed `RetentionJob` in the ingest container, anticipating S-05. After S-08 removed the WebSocket edges between `WebSocketHub` and the browser class, `FrontendApp --> DepartureBoardService : REST calls` (browser class → server class) remains – the same process-boundary smell, not named in S-08 and therefore not touched.
+- **Root cause category:** other (the model edits beyond the request / fixes only what is literally named)
+- **Resolution:** accepted (harmless); no second review round, because reviews do not converge and need a human stop criterion.
+- **Human intervention needed?** yes (stop decision)
+
+### F-11: Windows console encoding broke the driver script (not the environment)
+- **What I tried:** print the review result from a driver script.
+- **What happened:** `UnicodeEncodeError: 'charmap' codec can't encode character '→'` – the model writes `→` and the Windows console uses cp1252. The review itself was already saved.
+- **Root cause category:** tooling/environment limit
+- **Resolution:** fixed with `PYTHONIOENCODING=utf-8`; no LLM call repeated.
+- **Human intervention needed?** no

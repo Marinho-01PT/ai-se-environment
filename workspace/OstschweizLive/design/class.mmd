@@ -16,8 +16,8 @@ classDiagram
     +str line
     +str destination
     +datetime planned_departure
-    +datetime expected_departure
-    +int delay_seconds
+    +Optional~datetime~ expected_departure
+    +Optional~int~ delay_seconds
     +bool has_real_time
     +bool cancelled
     +datetime last_success_at
@@ -25,16 +25,25 @@ classDiagram
   }
   class DepartureNormalizer {
     +normalize(raw: dict, station: Station) list~Departure~
-    +compute_delay(planned: datetime, prognosis: datetime) int
+    +compute_delay(planned: datetime, prognosis: Optional~datetime~) Optional~int~
+    +derive_has_real_time(prognosis: Optional~datetime~, cancelled: bool) bool
     +to_utc_iso(value: datetime) str
   }
   class StationboardClient {
     +int timeout_seconds
     +fetch_stationboard(upstream_id: str) list~dict~
   }
+  class StationboardUnavailable {
+    +str message
+    +str station_id
+  }
   class BackoffCircuitBreaker {
     +int failure_threshold
     +int open_seconds
+    +dict consecutive_failures
+    +dict state
+    +dict opened_at
+    +dict probe_in_flight
     +allow_request(station_id: str) bool
     +record_success(station_id: str) None
     +record_failure(station_id: str) None
@@ -42,9 +51,10 @@ classDiagram
   }
   class IngestService {
     +int poll_interval_seconds
+    +int retention_interval_seconds
     +run() None
     +poll_station(station_id: str) None
-    +health() dict
+    +schedule_retention() None
   }
   class DepartureRepository {
     +upsert_departures(departures: list~Departure~) list~Departure~
@@ -58,8 +68,9 @@ classDiagram
     +purge_before(cutoff: datetime) int
   }
   class RedisBus {
+    +dict subscriptions
     +publish_change(station_id: str, payload: dict) None
-    +subscribe_station(station_id: str) None
+    +subscribe_station(station_id: str, handler: Callable) None
     +unsubscribe_station(station_id: str) None
   }
   class DepartureBoardService {
@@ -70,18 +81,28 @@ classDiagram
     +is_stale(last_success_at: datetime) bool
   }
   class WebSocketHub {
-    +connect(client_id: str, station_id: str) None
+    +dict connections
+    +dict clients_by_station
+    +dict subscription_refcounts
+    +connect(client_id: str, station_id: str, websocket: WebSocket) None
     +disconnect(client_id: str, station_id: str) None
     +send_snapshot(client_id: str, board: dict) None
     +broadcast_update(station_id: str, message: dict) None
     +on_redis_message(station_id: str, message: dict) None
   }
   class HealthService {
+    +DependencyProbe probe
     +check() dict
-    +check_postgres() bool
-    +check_redis() bool
+  }
+  class DependencyProbe {
+    +Pool pg_pool
+    +Redis redis_client
+    +ping_postgres() bool
+    +ping_redis() bool
   }
   class RetentionJob {
+    +int departure_retention_days
+    +int aggregate_retention_days
     +run() None
     +purge_departures() int
     +purge_aggregates() int
@@ -103,7 +124,9 @@ classDiagram
   IngestService --> DepartureNormalizer : uses
   IngestService --> BackoffCircuitBreaker : uses
   IngestService --> DepartureRepository : stores
+  IngestService --> DelayStatsRepository : records
   IngestService --> RedisBus : publishes
+  IngestService --> RetentionJob : schedules
   DepartureNormalizer --> Departure : creates
   DepartureRepository --> Departure : persists
   DelayStatsRepository --> Departure : aggregates
@@ -111,12 +134,12 @@ classDiagram
   DepartureBoardService --> Station : returns
   DepartureBoardService --> DepartureRepository : queries
   DepartureBoardService --> DelayStatsRepository : queries
+  DepartureBoardService --> DepartureNormalizer : serializes
+  RedisBus --> DepartureNormalizer : serializes
   WebSocketHub --> DepartureBoardService : snapshots
   WebSocketHub --> RedisBus : subscribes
-  WebSocketHub --> FrontendApp : sends
   FrontendApp --> DepartureBoardService : REST calls
-  FrontendApp --> WebSocketHub : WebSocket
-  HealthService --> DepartureRepository : checks
-  HealthService --> RedisBus : checks
+  HealthService --> DependencyProbe : probes
   RetentionJob --> DepartureRepository : purges
   RetentionJob --> DelayStatsRepository : purges
+  StationboardClient ..> StationboardUnavailable : raises

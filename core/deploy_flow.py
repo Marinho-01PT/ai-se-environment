@@ -6,11 +6,14 @@
   configuration stays the reference for the check).
 - `run_start_check`: required, no Docker: runs the container's start command (same args and
   environment, free port, temporary data folder) in the project venv and requests the
-  health-check path. Runs automatically after every configuration change.
+  health-check path; for a CLI app (`kind="cli"`) it runs the smoke commands instead and
+  needs exit code 0 (and smoke_expect in the last output). Runs automatically after every
+  configuration change.
 - `fix_for_deployment`: when the start check fails because of the code (e.g. it refuses to
   listen on 0.0.0.0): one fix call, the named code files are regenerated, then the P5 test
   suite and the start check run again. P5 stays approved; the P6 gate needs both green.
-- `run_smoke_test`: optional, needs a running Docker engine: build, start, HTTP check.
+- `run_smoke_test`: optional, needs a running Docker engine: build, start, HTTP check (CLI:
+  build, then each smoke command via `docker run --rm`).
 deploy.json (project root) holds the configuration, the static problems and the last smoke
 test (with a fingerprint of src/ and deploy/ so an outdated result is recognisable).
 Gate: files exist, no static problems, a passed start check of the current files, a green
@@ -37,6 +40,7 @@ from se_agents.deploy_agent import (
     DeployConfig,
     DeployFixInput,
     DeployInput,
+    http_server_modules,
     run_deploy_agent,
     run_deploy_fix_agent,
 )
@@ -201,6 +205,7 @@ def _run(project_dir: Path, progress: Progress) -> StepResult:
         requirements_txt=code_store.read_file(project_dir, "requirements.txt") or "",
         guidance=[m.payload["guidance"] for m in messages
                   if m.kind == "request" and m.payload.get("guidance")],
+        http_server=http_server_modules(code_store.sources(project_dir)),
         current=previous.config if previous else None,
         feedback=[m.text for i, m in enumerate(messages) if m.kind == "feedback" and i > last],
     )
@@ -217,16 +222,27 @@ def _run(project_dir: Path, progress: Progress) -> StepResult:
     _save(project_dir, doc)
     conversation.append(project_dir, Message(
         role="assistant", kind="deploy", phase="P6",
-        text=(f"Container configuration: port {cfg.port}"
-              + (" on 127.0.0.1 only" if cfg.local_only else " on all interfaces")
-              + (f", data volume at {cfg.data_dir}" if cfg.data_dir else "")
-              + f", start: `{' '.join(cfg.start_command)}`. Wrote deploy/Dockerfile, "
+        text=(describe(cfg) + ". Wrote deploy/Dockerfile, "
               "deploy/docker-compose.yml and deploy/README.md."
               + (f" Static check: {len(doc.problems)} problem(s)." if doc.problems
                  else " Static check: no problems.")
               + (" Start check passed." if start.ok else f" Start check FAILED: {start.message}")),
-        payload={"port": cfg.port}))
+        payload={"kind": cfg.kind, "port": cfg.port}))
     return StepResult(deploy=doc, reopened=reopened, action="config")
+
+
+def describe(cfg: DeployConfig) -> str:
+    """One sentence about the configuration (chat message)."""
+    if cfg.is_cli:
+        text = (f"Container configuration: command-line tool, entrypoint `{' '.join(cfg.start_command)}`"
+                + (f", data volume at {cfg.data_dir}" if cfg.data_dir else "")
+                + ", smoke commands: " + "; ".join(f"`{' '.join(c)}`" for c in cfg.smoke_commands))
+    else:
+        text = (f"Container configuration: web service on port {cfg.port}"
+                + (" on 127.0.0.1 only" if cfg.local_only else " on all interfaces")
+                + (f", data volume at {cfg.data_dir}" if cfg.data_dir else "")
+                + f", start: `{' '.join(cfg.start_command)}`")
+    return text
 
 
 def create_config(project_dir: Path, guidance: str | None = None,

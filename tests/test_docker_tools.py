@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from se_agents.deploy_agent import DeployConfig, config_model_for
+from se_agents.deploy_agent import DeployConfig, config_model_for, http_server_modules
 from tools import docker_tools as dt
 
 SRC = {"todo_app/__main__.py", "requirements.txt"}
@@ -146,3 +146,123 @@ def test_smoke_test_reports_missing_docker(monkeypatch, tmp_path):
     monkeypatch.setattr(dt, "docker_status", lambda: (False, "Docker is not running."))
     result = dt.build_and_smoke(tmp_path, cfg())
     assert not result.ok and result.stage == "docker"
+
+
+# ---------------------------------------------------------------- command-line tools
+CLI = '''import argparse, json, os, sys
+db = os.environ["TODO_DB_PATH"]
+p = argparse.ArgumentParser(prog="todo_app")
+sub = p.add_subparsers(dest="cmd", required=True)
+sub.add_parser("add").add_argument("title")
+sub.add_parser("list")
+a = p.parse_args()
+tasks = json.load(open(db)) if os.path.exists(db) else []
+if a.cmd == "add":
+    {add}
+    json.dump(tasks, open(db, "w"))
+    print("added", a.title)
+else:
+    for t in tasks:
+        print("-", t)
+'''
+
+
+def cli_cfg(**overrides) -> DeployConfig:
+    data = {
+        "kind": "cli", "start_command": ["python", "-m", "todo_app"],
+        "env": [{"name": "TODO_DB_PATH", "value": "/data/todo.json", "purpose": "Task file."}],
+        "data_dir": "/data", "smoke_commands": [["add", "smoke test"], ["list"]],
+        "smoke_expect": "smoke test",
+    }
+    data.update(overrides)
+    return DeployConfig.model_validate(data)
+
+
+def make_cli(tmp_path, add: str = "tasks.append(a.title)"):
+    pkg = tmp_path / "src" / "todo_app"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "__main__.py").write_text(CLI.replace("{add}", add))
+    return tmp_path
+
+
+def test_cli_files_have_an_entrypoint_and_no_port():
+    files = dt.render_all(cli_cfg(), "Todo App")
+    assert dt.check_files(files, cli_cfg(), "todo_app", SRC) == []
+    dockerfile, compose = files[dt.DOCKERFILE], files[dt.COMPOSE]
+    assert 'ENTRYPOINT ["python", "-m", "todo_app"]' in dockerfile
+    assert "EXPOSE" not in dockerfile and "HEALTHCHECK" not in dockerfile and "\nCMD" not in dockerfile
+    assert 'VOLUME ["/data"]' in dockerfile and "TODO_DB_PATH" in dockerfile
+    assert "ports:" not in compose and "restart:" not in compose
+    assert '"todo-app-data:/data"' in compose and "run --rm app list" in compose
+    readme = files[dt.README]
+    assert "run --rm app add 'smoke test'" in readme and "run --rm app list" in readme
+
+
+def test_static_check_for_cli_files():
+    files = dt.render_all(cli_cfg(), "todo")
+    files[dt.DOCKERFILE] = files[dt.DOCKERFILE].replace("ENTRYPOINT", "CMD")
+    files[dt.COMPOSE] = files[dt.COMPOSE].replace("    image:", '    ports:\n      - "8000:8000"\n    image:')
+    problems = dt.check_files(files, cli_cfg(), "todo_app", SRC)
+    assert any("needs ENTRYPOINT" in p for p in problems)
+    assert any("publishes no ports" in p for p in problems)
+    assert not any("HEALTHCHECK" in p or "EXPOSE" in p for p in problems)
+
+
+@pytest.mark.parametrize("bad, expected", [
+    ({"port": 8000}, "has no port"),
+    ({"smoke_commands": []}, "needs smoke_commands"),
+    ({"smoke_commands": [["add", " "]]}, "non-empty argument"),
+    ({"env": []}, "store its data under /data"),
+])
+def test_cli_config_validation(bad, expected):
+    with pytest.raises(ValueError, match=expected):
+        cli_cfg(**bad)
+
+
+def test_web_config_is_rejected_when_the_code_has_no_http_server():
+    sources = {"todo_app/__main__.py": "import argparse\n", "todo_app/app.py": "import json\n"}
+    assert http_server_modules(sources) == []
+    model = config_model_for("todo_app", http_server=False)
+    with pytest.raises(ValueError, match='use kind "cli"'):
+        model.model_validate(cfg().model_dump())
+    model.model_validate(cli_cfg().model_dump())
+    assert http_server_modules({"a/app.py": "from flask import Flask\n",
+                                "a/x.py": "import http.server\n"}) == ["flask", "http.server"]
+    config_model_for("todo_app", http_server=True).model_validate(cfg().model_dump())
+
+
+def test_local_cli_check_runs_the_smoke_commands_on_one_data_folder(tmp_path):
+    result = dt.local_start_check(make_cli(tmp_path), cli_cfg(), sys.executable)
+    assert result.ok and result.stage == "done", result.logs
+    assert "- smoke test" in result.logs and "$ python -m todo_app list" in result.logs
+
+
+def test_local_cli_check_reports_a_failing_command(tmp_path):
+    result = dt.local_start_check(make_cli(tmp_path, 'sys.exit("disk full")'), cli_cfg(), sys.executable)
+    assert not result.ok and result.stage == "start"
+    assert "`add smoke test` exited with code 1" in result.message and "disk full" in result.logs
+
+
+def test_local_cli_check_needs_the_expected_output(tmp_path):
+    result = dt.local_start_check(make_cli(tmp_path, "pass"), cli_cfg(), sys.executable)
+    assert not result.ok and result.stage == "output" and "'smoke test'" in result.message
+
+
+def test_docker_smoke_test_of_a_cli_runs_each_command_on_a_shared_volume(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_docker(args, cwd=None, timeout=60):
+        calls.append(args)
+        out = "- smoke test\n" if args[-1] == "list" else ""
+        return __import__("subprocess").CompletedProcess(args, 0, out, "")
+
+    monkeypatch.setattr(dt, "docker_status", lambda: (True, "Docker engine 27"))
+    monkeypatch.setattr(dt, "_docker", fake_docker)
+    result = dt.build_and_smoke(tmp_path, cli_cfg())
+    assert result.ok, result.message
+    runs = [c for c in calls if c[0] == "run"]
+    assert [r[r.index("-v") + 3:] for r in runs] == [["add", "smoke test"], ["list"]]
+    volume = runs[0][runs[0].index("-v") + 1]
+    assert volume.endswith(":/data") and all("--rm" in r for r in runs)
+    assert ["volume", "rm", "-f", volume.split(":")[0]] in calls

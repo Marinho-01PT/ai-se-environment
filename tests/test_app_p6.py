@@ -64,6 +64,7 @@ def test_prepare_fix_and_approve(project_dir, fake_llm, monkeypatch):
     app = click_key(app, "deploy_cfg_chat")
     assert not app.exception
     assert any("Start check failed" in w.value for w in app.warning)
+    assert {m.label: m.value for m in app.metric}["Kind"] == "Web service"
 
     fake_llm.script({"analysis": "Rejects 0.0.0.0.", "fixes": [{
         "path": "todo_app/app.py", "target": "code", "reason": "r", "instructions": "Allow it."}]},
@@ -75,3 +76,19 @@ def test_prepare_fix_and_approve(project_dir, fake_llm, monkeypatch):
     app = click_key(app, "approve_deploy_tab")
     assert not app.exception
     assert Orchestrator(project_dir).status(Phase.P6) is PhaseStatus.APPROVED
+
+
+def test_deployment_tab_shows_the_kind(project_dir, fake_llm, monkeypatch):
+    from tests.test_deploy_flow import cli_reply
+    monkeypatch.setattr(docker_tools, "local_start_check",
+                        lambda *a, **k: SmokeResult(True, "done", "2 command(s) exited with 0."))
+    main = project_dir / "src/todo_app/__main__.py"
+    main.write_text(main.read_text().replace("from http.server import HTTPServer", "import argparse"))
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    fake_llm.script(cli_reply())
+    app = click_key(app, "deploy_cfg_chat")
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["Kind"] == "CLI tool" and metrics["Smoke commands"] == "2"
+    assert "Port" not in metrics
+    assert any("run --rm app <command>" in c.value for c in app.caption)

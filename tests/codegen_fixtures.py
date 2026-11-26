@@ -90,6 +90,7 @@ def create_app(db_path: str):
     return TaskService
 ''',
     "todo_app/__main__.py": '''"""Entrypoint."""
+from http.server import HTTPServer  # noqa: F401  (a web app: P6 detects the server import)
 from todo_app.app import create_app
 
 if __name__ == "__main__":

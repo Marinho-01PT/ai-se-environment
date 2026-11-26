@@ -135,3 +135,38 @@ def test_failed_smoke_test_of_current_files_blocks(tested, fake_llm, monkeypatch
                         lambda *a, **k: SmokeResult(False, "docker", "Docker is not running."))
     flow.run_smoke_test(tested)                 # Docker missing does not block
     Orchestrator(tested).approve(Phase.P6)
+
+
+def cli_reply(**overrides) -> dict:
+    reply = {
+        "kind": "cli", "port": None, "start_command": ["python", "-m", "todo_app"],
+        "env": [{"name": "TODO_DB_PATH", "value": "/data/todo.db", "purpose": "Database file."}],
+        "data_dir": "/data", "smoke_commands": [["add", "smoke test"], ["list"]],
+        "smoke_expect": "smoke test",
+    }
+    reply.update(overrides)
+    return reply
+
+
+def test_cli_app_gets_a_cli_configuration(tested, fake_llm):
+    main = tested / "src/todo_app/__main__.py"
+    main.write_text(main.read_text().replace("from http.server import HTTPServer", "import argparse"))
+    fake_llm.script(deploy_reply(), cli_reply())      # "web" is rejected: no HTTP server in the code
+    doc = flow.create_config(tested).deploy
+    assert "no: no module imports a web server" in fake_llm.prompts[-2]
+    assert 'use kind "cli"' in fake_llm.prompts[-1]               # the repair round
+    assert doc.config.kind == "cli" and doc.config.port is None and doc.problems == []
+    dockerfile = (tested / "deploy/Dockerfile").read_text()
+    assert 'ENTRYPOINT ["python", "-m", "todo_app"]' in dockerfile and "EXPOSE" not in dockerfile
+    message = [m for m in flow._p6_messages(tested) if m.kind == "deploy"][-1]
+    assert "command-line tool" in message.text and "`add smoke test`" in message.text
+    assert message.payload == {"kind": "cli", "port": None}
+    test_flow.run_tests(tested)                       # __main__.py changed above
+    flow.run_start_check(tested)
+    Orchestrator(tested).approve(Phase.P6)
+
+
+def test_web_prompt_names_the_server_import(tested, fake_llm):
+    fake_llm.script(deploy_reply())
+    doc = flow.create_config(tested).deploy
+    assert "yes: imports http.server" in fake_llm.prompts[-1] and doc.config.kind == "web"

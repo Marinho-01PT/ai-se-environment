@@ -904,12 +904,23 @@ def deployment_tab() -> None:
                 if not p5_approved else "No configuration yet. Click 'Prepare deployment' in the chat.")
         return
     cfg = deploy.config
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Port", cfg.port)
-    c2.metric("Published on", "127.0.0.1 only" if cfg.local_only else "all interfaces")
-    c3.metric("Data volume", cfg.data_dir or "–")
-    st.caption(f"Start: `{' '.join(cfg.start_command)}` · health check: `{cfg.healthcheck_path}` · "
-               f"{cfg.local_only_reason}")
+    if cfg.is_cli:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Kind", "CLI tool")
+        c2.metric("Smoke commands", len(cfg.smoke_commands))
+        c3.metric("Data volume", cfg.data_dir or "–")
+        st.caption(f"Entrypoint: `{' '.join(cfg.start_command)}` · run: "
+                   "`docker compose -f deploy/docker-compose.yml run --rm app <command>` · smoke: "
+                   + "; ".join(f"`{' '.join(c)}`" for c in cfg.smoke_commands)
+                   + (f" · expects `{cfg.smoke_expect}`" if cfg.smoke_expect else ""))
+    else:
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Kind", "Web service")
+        c2.metric("Port", cfg.port)
+        c3.metric("Published on", "127.0.0.1 only" if cfg.local_only else "all interfaces")
+        c4.metric("Data volume", cfg.data_dir or "–")
+        st.caption(f"Start: `{' '.join(cfg.start_command)}` · health check: `{cfg.healthcheck_path}` · "
+                   f"{cfg.local_only_reason}")
     if deploy.problems:
         with st.expander(f"⚠️ {len(deploy.problems)} static check problem(s)", expanded=True):
             st.markdown("\n".join(f"- {p}" for p in deploy.problems))

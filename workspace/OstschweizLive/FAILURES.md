@@ -344,3 +344,44 @@ Docker 28.5.1 was running.
 - **Root cause category:** tooling/environment limit
 - **Resolution:** unresolved
 - **Human intervention needed?** yes (tool extension or a manually written compose file)
+
+## Manual stack (hand-written compose, not produced by the tool; 29 Nov)
+
+`manual-stack/docker-compose.yml`: postgres 16, redis 7, ingest, api (serves the frontend), using the
+Dockerfile rendered in P6. All four containers became healthy. First real run of the system.
+
+Works: API start on Postgres, /health, /stations, 404 for unknown stations, real Redis -> WebSocket
+(20 clients received the update, NUMSUB = 1), close code 4404, frontend loads, station picker
+filled, live row added after a Redis message. Ingest fetched 5 stationboards (40 departures each).
+
+### F-32: On Postgres nothing is stored, although 166 tests are green
+- **What I tried:** run ingest against real Postgres.
+- **What happened:** all 5 polls failed: `DatatypeMismatch: column "has_real_time" is of type boolean but expression is of type smallint`. The repository converts flags to 0/1; SQLite accepts this, Postgres does not. Tables stayed empty. This is the risk named in F-15. The regeneration for F-19 had the correct schema in its prompt and still kept the conversion.
+- **Root cause category:** tooling/environment limit (P5 only runs SQLite) + missing context
+- **Resolution:** unresolved; ingest was stopped after one poll per station
+- **Human intervention needed?** yes
+
+### F-33: Ingest is "healthy" while it stores nothing
+- **What I tried:** compare container health with the data.
+- **What happened:** /health only pings Postgres and Redis, so the ingest container stays healthy although every poll fails.
+- **Root cause category:** other (design: health checks cover dependencies only)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-34: The "data stale" indicator is never visible
+- **What I tried:** open the frontend with a stale board.
+- **What happened:** app.js sets `display = block` and the class `is-visible`, but the element keeps its HTML attribute `hidden`; its computed style is `display: none`. REQ-023 fails in a real browser. The tests named after REQ-023 only check the API. "No upcoming departures." and the empty chart text were not visible in the screenshot either.
+- **Root cause category:** missing context between HTML, CSS and JS (no frontend tests in P5)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-35: Ingest ignores its settings
+- **What I tried:** read how the entrypoint configures the ingest mode.
+- **What happened:** `UPSTREAM` URL and timeout are only passed to the API app; `create_ingest_app` gets database, stations and Redis only. Pointing ingest at a mock API through the settings (needed for REQ-031/REQ-032) is therefore not possible via the entrypoint.
+- **Root cause category:** missing context
+- **Resolution:** unresolved (read from code, not executed)
+- **Human intervention needed?** yes
+
+Not tested: upstream outage (no stored data to become stale), statistics with real data, 1000
+clients. Subscription cleanup is inconclusive: NUMSUB stayed 1 while a browser page was open.
+Own mistake: the first compose version built one image twice and failed; corrected.

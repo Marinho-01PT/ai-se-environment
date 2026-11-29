@@ -1,0 +1,7 @@
+[
+  {"id": "gss", "name": "St. Gallen", "upstream_id": "8506302"},
+  {"id": "stfiden", "name": "St. Gallen St. Fiden", "upstream_id": "8506303"},
+  {"id": "wittenbach", "name": "Wittenbach", "upstream_id": "8506393"},
+  {"id": "gossau", "name": "Gossau SG", "upstream_id": "8506210"},
+  {"id": "rorschach", "name": "Rorschach", "upstream_id": "8506311"}
+]

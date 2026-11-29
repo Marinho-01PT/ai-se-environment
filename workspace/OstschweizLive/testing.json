@@ -300,8 +300,8 @@
     {
       "path": "tests/conftest.py",
       "status": "fixed",
-      "sha256": "41da6ae7a5dd2e32e9c78004144721a9a9b8bffa9db699ba737dffc0a42fc3ec",
-      "updated_at": "2026-11-29T00:07:46+00:00"
+      "sha256": "1099bce207904eb3ac5786f07d955794fa59797db74b2023f0874e89036bbdb4",
+      "updated_at": "2026-11-29T00:32:23+00:00"
     },
     {
       "path": "tests/test_stations_api.py",
@@ -377,1403 +377,1403 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-29T00:23:26+00:00",
-    "passed": 119,
-    "failed": 43,
-    "errors": 2,
+    "at": "2026-11-29T00:35:14+00:00",
+    "passed": 164,
+    "failed": 0,
+    "errors": 0,
     "skipped": 9,
-    "duration": 29.83,
-    "exit_code": 1,
+    "duration": 30.16,
+    "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "341cae687d768d2e05e080c267700d44e392fe161ef0c5e68e71718e845320f5",
-    "output": "z5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_ingest_pipeline_api.py:763: in scenario\n    await env.service.poll_station(GSS)  # must not raise\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:146: in poll_station\n    entries = await self.client.fetch_stationboard(station.upstream_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\stationboard_client.py:155: in fetch_stationboard\n    return self._parse_response(response, upstream_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\stationboard_client.py:242: in _parse_response\n    raise StationboardUnavailable(\nE   ostschweiz_live.services.stationboard_client.StationboardUnavailable: stationboard request for station '8506302' returned HTTP 500\n_____________ test_failed_poll_is_reported_to_the_circuit_breaker _____________\ntests\\test_ingest_resilience_unit.py:390: in test_failed_poll_is_reported_to_the_circuit_breaker\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'\n_______________ test_five_failed_polls_open_the_station_circuit _______________\ntests\\test_ingest_resilience_unit.py:412: in test_five_failed_polls_open_the_station_circuit\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'\n_________ test_hundred_consecutive_failures_do_not_break_the_service __________\ntests\\test_ingest_resilience_unit.py:431: in test_hundred_consecutive_failures_do_not_break_the_service\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'\n_________ test_delay_samples_skip_cancelled_and_null_delay_departures _________\ntests\\test_ingest_resilience_unit.py:657: in test_delay_samples_skip_cancelled_and_null_delay_departures\n    assert len(stats) == 1\nE   assert 0 == 1\nE    +  where 0 = len([])\n_______________ test_normalize_converts_winter_offset_to_utc_z ________________\ntests\\test_normalizer_unit.py:86: in test_normalize_converts_winter_offset_to_utc_z\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n______________ test_normalize_first_ambiguous_autumn_hour_to_utc ______________\ntests\\test_normalizer_unit.py:101: in test_normalize_first_ambiguous_autumn_hour_to_utc\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n____ test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct _____\ntests\\test_normalizer_unit.py:112: in test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n___________ test_normalize_midnight_rollover_uses_previous_utc_date ___________\ntests\\test_normalizer_unit.py:132: in test_normalize_midnight_rollover_uses_previous_utc_date\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n__________ test_normalize_spring_forward_uses_explicit_summer_offset __________\ntests\\test_normalizer_unit.py:145: in test_normalize_spring_forward_uses_explicit_summer_offset\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n___________ test_normalize_prognosis_sets_delay_and_real_time_flag ____________\ntests\\test_normalizer_unit.py:203: in test_normalize_prognosis_sets_delay_and_real_time_flag\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n__________ test_normalize_absent_or_null_prognosis_yields_null_delay __________\ntests\\test_normalizer_unit.py:221: in test_normalize_absent_or_null_prognosis_yields_null_delay\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n___________________ test_normalize_preserves_cancelled_flag ___________________\ntests\\test_normalizer_unit.py:251: in test_normalize_preserves_cancelled_flag\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n_____ test_reingested_departure_with_changed_prognosis_keeps_identity_key _____\ntests\\test_normalizer_unit.py:339: in test_reingested_departure_with_changed_prognosis_keeps_identity_key\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration\n___________ test_stations_returns_exactly_the_five_configured_names ___________\ntests\\test_realtime_contract_api.py:117: in test_stations_returns_exactly_the_five_configured_names\n    assert mapping == _STATION_NAMES\nE   AssertionError: assert {'gss': 'St. ...ssau SG', ...} == {'st-gallen':...uchs SG', ...}\nE     \nE     Omitting 1 identical items, use -vv to show\nE     Left contains 4 more items:\nE     {'gossau': 'Gossau SG',\nE      'gss': 'St. Gallen',\nE      'stfiden': 'St. Fiden',\nE      'wittenbach': 'Wittenbach'}...\nE     \nE     ...Full output truncated, use '-vv' to show\n________________ test_st_gallen_is_available_for_preselection _________________\ntests\\test_realtime_contract_api.py:126: in test_st_gallen_is_available_for_preselection\n    assert mapping[\"st-gallen\"] == \"St. Gallen\"\n           ^^^^^^^^^^^^^^^^^^^^\nE   KeyError: 'st-gallen'\n__________ test_station_picker_includes_gossau_sg_from_configuration __________\ntests\\test_realtime_contract_api.py:141: in test_station_picker_includes_gossau_sg_from_configuration\n    assert mapping[\"gossau-sg\"] == \"Gossau SG\"\n           ^^^^^^^^^^^^^^^^^^^^\nE   KeyError: 'gossau-sg'\n____________ test_switching_to_gossau_returns_that_stations_board _____________\ntests\\test_realtime_contract_api.py:164: in test_switching_to_gossau_returns_that_stations_board\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n___________ test_board_returns_limit_30_sorted_by_planned_departure ___________\ntests\\test_realtime_contract_api.py:194: in test_board_returns_limit_30_sorted_by_planned_departure\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n_________ test_board_rows_contain_fields_needed_for_in_place_updates __________\ntests\\test_realtime_contract_api.py:225: in test_board_rows_contain_fields_needed_for_in_place_updates\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n_____________________ test_board_preserves_cancelled_flag _____________________\ntests\\test_realtime_contract_api.py:264: in test_board_preserves_cancelled_flag\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n___________ test_board_is_not_stale_after_a_recent_successful_poll ____________\ntests\\test_realtime_contract_api.py:291: in test_board_is_not_stale_after_a_recent_successful_poll\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n_______ test_board_is_stale_after_90_seconds_without_a_successful_poll ________\ntests\\test_realtime_contract_api.py:311: in test_board_is_stale_after_90_seconds_without_a_successful_poll\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n_____________ test_staleness_clears_after_a_fresh_successful_poll _____________\ntests\\test_realtime_contract_api.py:336: in test_staleness_clears_after_a_fresh_successful_poll\n    assert stale_response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n________ test_reconnecting_websocket_client_receives_a_fresh_snapshot _________\ntests\\test_realtime_contract_api.py:466: in test_reconnecting_websocket_client_receives_a_fresh_snapshot\n    first_snapshot = websocket.receive_json()\n                     ^^^^^^^^^^^^^^^^^^^^^^^^\n.venv\\Lib\\site-packages\\starlette\\testclient.py:190: in receive_json\n    self._raise_on_close(message)\n.venv\\Lib\\site-packages\\starlette\\testclient.py:143: in _raise_on_close\n    raise WebSocketDisconnect(code=message.get(\"code\", 1000), reason=message.get(\"reason\", \"\"))\nE   starlette.websockets.WebSocketDisconnect\n_________ test_added_gossau_station_appears_with_its_configured_name __________\ntests\\test_stations_api.py:124: in test_added_gossau_station_appears_with_its_configured_name\n    assert \"gossau-sg\" in by_id\nE   AssertionError: assert 'gossau-sg' in {'gss': {'id': 'gss', 'name': 'St. Gallen'}, 'stfiden': {'id': 'stfiden', 'name': 'St. Fiden'}, 'wittenbach': {'id': 'wittenbach', 'name': 'Wittenbach'}, 'gossau': {'id': 'gossau', 'name': 'Gossau SG'}, ...}\n________ test_five_and_six_station_apps_report_their_own_configuration ________\ntests\\test_stations_api.py:143: in test_five_and_six_station_apps_report_their_own_configuration\n    assert \"gossau-sg\" in six_ids - five_ids\nE   AssertionError: assert 'gossau-sg' in ({'gossau', 'gss', 'rorschach', 'stfiden', 'wil-sg', 'wittenbach'} - {'gossau', 'gss', 'rorschach', 'stfiden', 'wittenbach'})\n_____________ test_configured_station_departures_is_not_rejected ______________\ntests\\test_stations_api.py:201: in test_configured_station_departures_is_not_rejected\n    assert known.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code\n______________ test_station_query_parameter_filters_the_entries _______________\ntests\\test_stats_api.py:254: in test_station_query_parameter_filters_the_entries\n    assert [entry[\"line\"] for entry in entries] == [\"S5\"]\nE   AssertionError: assert [] == ['S5']\nE     \nE     Right contains one more item: 'S5'\nE     Use -v to get more diff\n______________ test_websocket_disconnect_cleans_up_subscription _______________\ntests\\test_websocket_api.py:123: in test_websocket_disconnect_cleans_up_subscription\n    assert bus.active_subscriptions == 1\nE   assert 0 == 1\nE    +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B4A03320>.active_subscriptions\n_______________ test_websocket_many_clients_single_subscription _______________\ntests\\test_websocket_api.py:147: in test_websocket_many_clients_single_subscription\n    assert bus.active_subscriptions == 1\nE   assert 0 == 1\nE    +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B2D9CB30>.active_subscriptions\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ===========================\nFAILED tests\\test_delivery_requirements_acceptance.py::test_mounted_station_file_adds_a_station_without_code_change\nFAILED tests\\test_delivery_requirements_acceptance.py::test_websocket_scenario_delivers_a_snapshot_message_first\nFAILED tests\\test_departures_api.py::test_returns_the_thirty_soonest_future_departures\nFAILED tests\\test_departures_api.py::test_board_item_exposes_the_documented_fields\nFAILED tests\\test_departures_api.py::test_null_delay_departure_exposes_null_delay_and_no_real_time\nFAILED tests\\test_departures_api.py::test_cancelled_departure_is_returned_with_cancelled_true\nFAILED tests\\test_departures_api.py::test_serves_persisted_board_as_stale_while_upstream_is_down\nFAILED tests\\test_departures_api.py::test_rest_endpoints_answer_200_during_the_upstream_outage\nFAILED tests\\test_departures_api.py::test_board_is_stale_when_last_success_is_older_than_ninety_seconds\nFAILED tests\\test_departures_api.py::test_board_is_fresh_when_last_success_is_thirty_seconds_old\nFAILED tests\\test_departures_api.py::test_large_board_stays_within_the_latency_budget\nFAILED tests\\test_ingest_pipeline_api.py::test_timed_out_request_is_counted_as_a_breaker_failure\nFAILED tests\\test_ingest_pipeline_api.py::test_survives_one_hundred_failed_polls_then_recovers\nFAILED tests\\test_ingest_resilience_unit.py::test_failed_poll_is_reported_to_the_circuit_breaker\nFAILED tests\\test_ingest_resilience_unit.py::test_five_failed_polls_open_the_station_circuit\nFAILED tests\\test_ingest_resilience_unit.py::test_hundred_consecutive_failures_do_not_break_the_service\nFAILED tests\\test_ingest_resilience_unit.py::test_delay_samples_skip_cancelled_and_null_delay_departures\nFAILED tests\\test_normalizer_unit.py::test_normalize_converts_winter_offset_to_utc_z\nFAILED tests\\test_normalizer_unit.py::test_normalize_first_ambiguous_autumn_hour_to_utc\nFAILED tests\\test_normalizer_unit.py::test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct\nFAILED tests\\test_normalizer_unit.py::test_normalize_midnight_rollover_uses_previous_utc_date\nFAILED tests\\test_normalizer_unit.py::test_normalize_spring_forward_uses_explicit_summer_offset\nFAILED tests\\test_normalizer_unit.py::test_normalize_prognosis_sets_delay_and_real_time_flag\nFAILED tests\\test_normalizer_unit.py::test_normalize_absent_or_null_prognosis_yields_null_delay\nFAILED tests\\test_normalizer_unit.py::test_normalize_preserves_cancelled_flag\nFAILED tests\\test_normalizer_unit.py::test_reingested_departure_with_changed_prognosis_keeps_identity_key\nFAILED tests\\test_realtime_contract_api.py::test_stations_returns_exactly_the_five_configured_names\nFAILED tests\\test_realtime_contract_api.py::test_st_gallen_is_available_for_preselection\nFAILED tests\\test_realtime_contract_api.py::test_station_picker_includes_gossau_sg_from_configuration\nFAILED tests\\test_realtime_contract_api.py::test_switching_to_gossau_returns_that_stations_board\nFAILED tests\\test_realtime_contract_api.py::test_board_returns_limit_30_sorted_by_planned_departure\nFAILED tests\\test_realtime_contract_api.py::test_board_rows_contain_fields_needed_for_in_place_updates\nFAILED tests\\test_realtime_contract_api.py::test_board_preserves_cancelled_flag\nFAILED tests\\test_realtime_contract_api.py::test_board_is_not_stale_after_a_recent_successful_poll\nFAILED tests\\test_realtime_contract_api.py::test_board_is_stale_after_90_seconds_without_a_successful_poll\nFAILED tests\\test_realtime_contract_api.py::test_staleness_clears_after_a_fresh_successful_poll\nFAILED tests\\test_realtime_contract_api.py::test_reconnecting_websocket_client_receives_a_fresh_snapshot\nFAILED tests\\test_stations_api.py::test_added_gossau_station_appears_with_its_configured_name\nFAILED tests\\test_stations_api.py::test_five_and_six_station_apps_report_their_own_configuration\nFAILED tests\\test_stations_api.py::test_configured_station_departures_is_not_rejected\nFAILED tests\\test_stats_api.py::test_station_query_parameter_filters_the_entries\nFAILED tests\\test_websocket_api.py::test_websocket_disconnect_cleans_up_subscription\nFAILED tests\\test_websocket_api.py::test_websocket_many_clients_single_subscription\nERROR tests\\test_realtime_contract_api.py::test_stats_returns_hourly_averages_including_zero_and_large_delays\nERROR tests\\test_realtime_contract_api.py::test_stats_can_be_filtered_by_station\n43 failed, 119 passed, 9 skipped, 1 warning, 2 errors in 28.87s\n",
+    "fingerprint": "6e3d68bde858bb659a26107fedc6d18cd865485581d54babad10d1267da50421",
+    "output": ".............ssssss.ss.......................................s.......... [ 41%]\n........................................................................ [ 83%]\n.............................                                            [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n164 passed, 9 skipped, 1 warning in 29.16s\n",
     "cases": [
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_serves_last_known_board_as_stale_while_upstream_is_down",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_serves_last_known_board_as_stale_while_upstream_is_down",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_serves_last_known_board_as_stale_while_upstream_is_down",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_last_success_thirty_seconds_ago_is_not_stale",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_last_success_thirty_seconds_ago_is_not_stale",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_last_success_thirty_seconds_ago_is_not_stale",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_last_success_older_than_ninety_seconds_is_stale",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_last_success_older_than_ninety_seconds_is_stale",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_last_success_older_than_ninety_seconds_is_stale",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_all_read_endpoints_answer_http_200_during_an_upstream_outage",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_all_read_endpoints_answer_http_200_during_an_upstream_outage",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_all_read_endpoints_answer_http_200_during_an_upstream_outage",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_ingest_health_endpoint_answers_http_200_during_an_outage",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_ingest_health_endpoint_answers_http_200_during_an_outage",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_ingest_health_endpoint_answers_http_200_during_an_outage",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_repeated_upstream_500s_grow_the_retry_interval_and_open_the_breaker",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_repeated_upstream_500s_grow_the_retry_interval_and_open_the_breaker",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_repeated_upstream_500s_grow_the_retry_interval_and_open_the_breaker",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_open_breaker_admits_exactly_one_probe_and_closes_on_success",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_open_breaker_admits_exactly_one_probe_and_closes_on_success",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_open_breaker_admits_exactly_one_probe_and_closes_on_success",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_breaker_opens_per_station",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_breaker_opens_per_station",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_breaker_opens_per_station",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_upstream_timeout_is_reported_as_unavailable",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_upstream_timeout_is_reported_as_unavailable",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_upstream_timeout_is_reported_as_unavailable",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_chaos_degradation_acceptance.py::OstschweizLive::test_recovery_clears_the_stale_flag_without_a_restart",
-        "file": "workspace/tests/test_chaos_degradation_acceptance.py",
+        "nodeid": "tests/test_chaos_degradation_acceptance.py::test_recovery_clears_the_stale_flag_without_a_restart",
+        "file": "tests/test_chaos_degradation_acceptance.py",
         "name": "test_recovery_clears_the_stale_flag_without_a_restart",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_started_api_serves_the_configured_stations",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_started_api_serves_the_configured_stations",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_started_api_serves_the_configured_stations",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_mounted_station_file_adds_a_station_without_code_change",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_mounted_station_file_adds_a_station_without_code_change",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_mounted_station_file_adds_a_station_without_code_change",
-        "outcome": "failed",
-        "message": "AssertionError: assert 'gossau-sg' in ['gss', 'stfiden', 'wittenbach', 'gossau', 'rorschach', 'wil-sg']",
-        "details": "tests\\test_delivery_requirements_acceptance.py:238: in test_mounted_station_file_adds_a_station_without_code_change\n    assert \"gossau-sg\" in ids\nE   AssertionError: assert 'gossau-sg' in ['gss', 'stfiden', 'wittenbach', 'gossau', 'rorschach', 'wil-sg']"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_explicitly_empty_station_configuration_serves_no_stations",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_explicitly_empty_station_configuration_serves_no_stations",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_explicitly_empty_station_configuration_serves_no_stations",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_compose_declares_all_required_services",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_compose_declares_all_required_services",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_compose_declares_all_required_services",
         "outcome": "skipped",
         "message": "the repository does not deliver a docker compose file",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:85: the repository does not deliver a docker compose file"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_compose_publishes_the_api_on_port_8000",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_compose_publishes_the_api_on_port_8000",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_compose_publishes_the_api_on_port_8000",
         "outcome": "skipped",
         "message": "the repository does not deliver a docker compose file",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:85: the repository does not deliver a docker compose file"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_compose_mounts_the_station_configuration_file",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_compose_mounts_the_station_configuration_file",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_compose_mounts_the_station_configuration_file",
         "outcome": "skipped",
         "message": "the repository does not deliver a docker compose file",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:85: the repository does not deliver a docker compose file"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_compose_defines_healthchecks_for_the_services",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_compose_defines_healthchecks_for_the_services",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_compose_defines_healthchecks_for_the_services",
         "outcome": "skipped",
         "message": "the repository does not deliver a docker compose file",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:85: the repository does not deliver a docker compose file"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_design_md_documents_all_four_required_topics",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_design_md_documents_all_four_required_topics",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_design_md_documents_all_four_required_topics",
         "outcome": "skipped",
         "message": "DESIGN.md is not part of the delivered repository",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:315: DESIGN.md is not part of the delivered repository"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_design_md_sections_state_an_explicit_trade_off",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_design_md_sections_state_an_explicit_trade_off",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_design_md_sections_state_an_explicit_trade_off",
         "outcome": "skipped",
         "message": "DESIGN.md is not part of the delivered repository",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:332: DESIGN.md is not part of the delivered repository"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_normalization_unit_suite_covers_all_required_cases",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_normalization_unit_suite_covers_all_required_cases",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_normalization_unit_suite_covers_all_required_cases",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_recorded_stationboard_fixture_is_present_and_well_formed",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_recorded_stationboard_fixture_is_present_and_well_formed",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_recorded_stationboard_fixture_is_present_and_well_formed",
         "outcome": "skipped",
         "message": "recorded fixture 'stgallen_2025-03-04.json' is not delivered",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:402: recorded fixture 'stgallen_2025-03-04.json' is not delivered"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_recorded_fixture_provides_a_changed_departure_with_real_time_data",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_recorded_fixture_provides_a_changed_departure_with_real_time_data",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_recorded_fixture_provides_a_changed_departure_with_real_time_data",
         "outcome": "skipped",
         "message": "recorded fixture 'stgallen_2025-03-04.json' is not delivered",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_delivery_requirements_acceptance.py:424: recorded fixture 'stgallen_2025-03-04.json' is not delivered"
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_websocket_scenario_delivers_a_snapshot_message_first",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_websocket_scenario_delivers_a_snapshot_message_first",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_websocket_scenario_delivers_a_snapshot_message_first",
-        "outcome": "failed",
-        "message": "starlette.websockets.WebSocketDisconnect",
-        "details": "tests\\test_delivery_requirements_acceptance.py:458: in test_websocket_scenario_delivers_a_snapshot_message_first\n    message: Any = websocket.receive_json()\n                   ^^^^^^^^^^^^^^^^^^^^^^^^\n.venv\\Lib\\site-packages\\starlette\\testclient.py:190: in receive_json\n    self._raise_on_close(message)\n.venv\\Lib\\site-packages\\starlette\\testclient.py:143: in _raise_on_close\n    raise WebSocketDisconnect(code=message.get(\"code\", 1000), reason=message.get(\"reason\", \"\"))\nE   starlette.websockets.WebSocketDisconnect"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_outbound_network_access_is_blocked_during_the_suite",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_outbound_network_access_is_blocked_during_the_suite",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_outbound_network_access_is_blocked_during_the_suite",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_api_roundtrip_stays_inside_the_offline_time_budget",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_api_roundtrip_stays_inside_the_offline_time_budget",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_api_roundtrip_stays_inside_the_offline_time_budget",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_delivery_requirements_acceptance.py::OstschweizLive::test_app_reaches_a_serving_state_within_the_startup_budget",
-        "file": "workspace/tests/test_delivery_requirements_acceptance.py",
+        "nodeid": "tests/test_delivery_requirements_acceptance.py::test_app_reaches_a_serving_state_within_the_startup_budget",
+        "file": "tests/test_delivery_requirements_acceptance.py",
         "name": "test_app_reaches_a_serving_state_within_the_startup_budget",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_returns_the_thirty_soonest_future_departures",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_returns_the_thirty_soonest_future_departures",
+        "file": "tests/test_departures_api.py",
         "name": "test_returns_the_thirty_soonest_future_departures",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:141: in test_returns_the_thirty_soonest_future_departures\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_board_item_exposes_the_documented_fields",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_board_item_exposes_the_documented_fields",
+        "file": "tests/test_departures_api.py",
         "name": "test_board_item_exposes_the_documented_fields",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:169: in test_board_item_exposes_the_documented_fields\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_null_delay_departure_exposes_null_delay_and_no_real_time",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_null_delay_departure_exposes_null_delay_and_no_real_time",
+        "file": "tests/test_departures_api.py",
         "name": "test_null_delay_departure_exposes_null_delay_and_no_real_time",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:204: in test_null_delay_departure_exposes_null_delay_and_no_real_time\n    items = get_board(client)[\"departures\"]\n            ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_cancelled_departure_is_returned_with_cancelled_true",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_cancelled_departure_is_returned_with_cancelled_true",
+        "file": "tests/test_departures_api.py",
         "name": "test_cancelled_departure_is_returned_with_cancelled_true",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:236: in test_cancelled_departure_is_returned_with_cancelled_true\n    items = get_board(client)[\"departures\"]\n            ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_serves_persisted_board_as_stale_while_upstream_is_down",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_serves_persisted_board_as_stale_while_upstream_is_down",
+        "file": "tests/test_departures_api.py",
         "name": "test_serves_persisted_board_as_stale_while_upstream_is_down",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:260: in test_serves_persisted_board_as_stale_while_upstream_is_down\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_rest_endpoints_answer_200_during_the_upstream_outage",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_rest_endpoints_answer_200_during_the_upstream_outage",
+        "file": "tests/test_departures_api.py",
         "name": "test_rest_endpoints_answer_200_during_the_upstream_outage",
-        "outcome": "failed",
-        "message": "AssertionError: /stations/st-gallen/departures -> 404\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:290: in test_rest_endpoints_answer_200_during_the_upstream_outage\n    assert response.status_code == 200, f\"{path} -> {response.status_code}\"\nE   AssertionError: /stations/st-gallen/departures -> 404\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_board_is_stale_when_last_success_is_older_than_ninety_seconds",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_board_is_stale_when_last_success_is_older_than_ninety_seconds",
+        "file": "tests/test_departures_api.py",
         "name": "test_board_is_stale_when_last_success_is_older_than_ninety_seconds",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:312: in test_board_is_stale_when_last_success_is_older_than_ninety_seconds\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_board_is_fresh_when_last_success_is_thirty_seconds_old",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_board_is_fresh_when_last_success_is_thirty_seconds_old",
+        "file": "tests/test_departures_api.py",
         "name": "test_board_is_fresh_when_last_success_is_thirty_seconds_old",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:336: in test_board_is_fresh_when_last_success_is_thirty_seconds_old\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_departures_api.py::OstschweizLive::test_large_board_stays_within_the_latency_budget",
-        "file": "workspace/tests/test_departures_api.py",
+        "nodeid": "tests/test_departures_api.py::test_large_board_stays_within_the_latency_budget",
+        "file": "tests/test_departures_api.py",
         "name": "test_large_board_stays_within_the_latency_budget",
-        "outcome": "failed",
-        "message": "AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nassert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_departures_api.py:374: in test_large_board_stays_within_the_latency_budget\n    body = get_board(client)\n           ^^^^^^^^^^^^^^^^^\ntests\\test_departures_api.py:109: in get_board\n    assert response.status_code == 200, response.text\nE   AssertionError: {\"error\":\"Unknown station id: st-gallen\"}\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_api_health_ok_with_wired_dependencies",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_api_health_ok_with_wired_dependencies",
+        "file": "tests/test_health_api.py",
         "name": "test_api_health_ok_with_wired_dependencies",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_api_health_returns_503_when_redis_down",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_api_health_returns_503_when_redis_down",
+        "file": "tests/test_health_api.py",
         "name": "test_api_health_returns_503_when_redis_down",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_ingest_health_ok_with_wired_dependencies",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_ingest_health_ok_with_wired_dependencies",
+        "file": "tests/test_health_api.py",
         "name": "test_ingest_health_ok_with_wired_dependencies",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_ingest_health_returns_503_when_redis_down",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_ingest_health_returns_503_when_redis_down",
+        "file": "tests/test_health_api.py",
         "name": "test_ingest_health_returns_503_when_redis_down",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_both_health_endpoints_share_the_same_payload_schema",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_both_health_endpoints_share_the_same_payload_schema",
+        "file": "tests/test_health_api.py",
         "name": "test_both_health_endpoints_share_the_same_payload_schema",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_health_api.py::OstschweizLive::test_ingest_health_does_not_touch_query_repositories",
-        "file": "workspace/tests/test_health_api.py",
+        "nodeid": "tests/test_health_api.py::test_ingest_health_does_not_touch_query_repositories",
+        "file": "tests/test_health_api.py",
         "name": "test_ingest_health_does_not_touch_query_repositories",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_poll_loop_requests_every_station_at_least_twice",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_poll_loop_requests_every_station_at_least_twice",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_poll_loop_requests_every_station_at_least_twice",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_stationboard_client_uses_ten_second_timeout",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_stationboard_client_uses_ten_second_timeout",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_stationboard_client_uses_ten_second_timeout",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_timed_out_request_is_counted_as_a_breaker_failure",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_timed_out_request_is_counted_as_a_breaker_failure",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_timed_out_request_is_counted_as_a_breaker_failure",
-        "outcome": "failed",
-        "message": "ostschweiz_live.services.stationboard_client.StationboardUnavailable: stationboard request for station '8506302' timed out after 10 s",
-        "details": "tests\\test_ingest_pipeline_api.py:310: in handler\n    raise httpx.ReadTimeout(\"upstream did not respond within 10 s\", request=request)\nE   httpx.ReadTimeout: upstream did not respond within 10 s\n\nThe above exception was the direct cause of the following exception:\ntests\\test_ingest_pipeline_api.py:332: in test_timed_out_request_is_counted_as_a_breaker_failure\n    asyncio.run(scenario())\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_ingest_pipeline_api.py:330: in scenario\n    await env.service.poll_station(GSS)\nsrc\\ostschweiz_live\\services\\ingest_service.py:146: in poll_station\n    entries = await self.client.fetch_stationboard(station.upstream_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\stationboard_client.py:140: in fetch_stationboard\n    raise StationboardUnavailable(\nE   ostschweiz_live.services.stationboard_client.StationboardUnavailable: stationboard request for station '8506302' timed out after 10 s"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_to_utc_iso_converts_requirement_examples",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_to_utc_iso_converts_requirement_examples",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_to_utc_iso_converts_requirement_examples",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_planned_and_expected_departures_are_stored_as_utc_z",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_planned_and_expected_departures_are_stored_as_utc_z",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_planned_and_expected_departures_are_stored_as_utc_z",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_winter_and_summer_departures_are_distinct_utc_records",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_winter_and_summer_departures_are_distinct_utc_records",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_winter_and_summer_departures_are_distinct_utc_records",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_ambiguous_autumn_hour_offsets_are_distinct_utc_records",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_ambiguous_autumn_hour_offsets_are_distinct_utc_records",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_ambiguous_autumn_hour_offsets_are_distinct_utc_records",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_near_midnight_departure_is_stored_as_utc_and_visible_on_the_board",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_near_midnight_departure_is_stored_as_utc_and_visible_on_the_board",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_near_midnight_departure_is_stored_as_utc_and_visible_on_the_board",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_poll_persists_twelve_departures_visible_on_the_board",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_poll_persists_twelve_departures_visible_on_the_board",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_poll_persists_twelve_departures_visible_on_the_board",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_repeated_poll_updates_single_row_and_publishes_changed_delay",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_repeated_poll_updates_single_row_and_publishes_changed_delay",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_repeated_poll_updates_single_row_and_publishes_changed_delay",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_identical_poll_publishes_nothing",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_identical_poll_publishes_nothing",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_identical_poll_publishes_nothing",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_departures_ten_minutes_apart_are_two_rows",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_departures_ten_minutes_apart_are_two_rows",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_departures_ten_minutes_apart_are_two_rows",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_cancelled_departure_is_stored_with_cancelled_true",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_cancelled_departure_is_stored_with_cancelled_true",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_cancelled_departure_is_stored_with_cancelled_true",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_backoff_delays_double_with_bounded_jitter",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_backoff_delays_double_with_bounded_jitter",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_backoff_delays_double_with_bounded_jitter",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_backoff_is_capped_at_sixty_seconds_plus_jitter",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_backoff_is_capped_at_sixty_seconds_plus_jitter",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_backoff_is_capped_at_sixty_seconds_plus_jitter",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_circuit_breaker_opens_for_sixty_seconds_then_single_probe",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_circuit_breaker_opens_for_sixty_seconds_then_single_probe",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_circuit_breaker_opens_for_sixty_seconds_then_single_probe",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_circuit_breaker_probe_success_resumes_polling",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_circuit_breaker_probe_success_resumes_polling",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_circuit_breaker_probe_success_resumes_polling",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_failing_station_does_not_block_a_healthy_station",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_failing_station_does_not_block_a_healthy_station",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_failing_station_does_not_block_a_healthy_station",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_changed_delay_is_published_and_reflected_on_the_board",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_changed_delay_is_published_and_reflected_on_the_board",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_changed_delay_is_published_and_reflected_on_the_board",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_survives_one_hundred_failed_polls_then_recovers",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_survives_one_hundred_failed_polls_then_recovers",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_survives_one_hundred_failed_polls_then_recovers",
-        "outcome": "failed",
-        "message": "ostschweiz_live.services.stationboard_client.StationboardUnavailable: stationboard request for station '8506302' returned HTTP 500",
-        "details": "tests\\test_ingest_pipeline_api.py:772: in test_survives_one_hundred_failed_polls_then_recovers\n    asyncio.run(scenario())\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\ntests\\test_ingest_pipeline_api.py:763: in scenario\n    await env.service.poll_station(GSS)  # must not raise\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:146: in poll_station\n    entries = await self.client.fetch_stationboard(station.upstream_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\stationboard_client.py:155: in fetch_stationboard\n    return self._parse_response(response, upstream_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\stationboard_client.py:242: in _parse_response\n    raise StationboardUnavailable(\nE   ostschweiz_live.services.stationboard_client.StationboardUnavailable: stationboard request for station '8506302' returned HTTP 500"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_pipeline_api.py::OstschweizLive::test_recorded_fixture_poll_persists_expected_rows_and_publishes",
-        "file": "workspace/tests/test_ingest_pipeline_api.py",
+        "nodeid": "tests/test_ingest_pipeline_api.py::test_recorded_fixture_poll_persists_expected_rows_and_publishes",
+        "file": "tests/test_ingest_pipeline_api.py",
         "name": "test_recorded_fixture_poll_persists_expected_rows_and_publishes",
         "outcome": "skipped",
         "message": "recorded fixture 'stgallen_2025-03-04.json' is not available",
         "details": "C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\tests\\test_ingest_pipeline_api.py:784: recorded fixture 'stgallen_2025-03-04.json' is not available"
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_backoff_starts_at_one_second_and_doubles",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_backoff_starts_at_one_second_and_doubles",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_backoff_starts_at_one_second_and_doubles",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_backoff_caps_at_sixty_seconds_and_never_exceeds_72",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_backoff_caps_at_sixty_seconds_and_never_exceeds_72",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_backoff_caps_at_sixty_seconds_and_never_exceeds_72",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_backoff_carries_random_jitter",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_backoff_carries_random_jitter",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_backoff_carries_random_jitter",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_backoff_jitter_stays_within_twenty_percent_of_the_cap",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_backoff_jitter_stays_within_twenty_percent_of_the_cap",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_backoff_jitter_stays_within_twenty_percent_of_the_cap",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_circuit_opens_after_five_consecutive_failures",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_circuit_opens_after_five_consecutive_failures",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_circuit_opens_after_five_consecutive_failures",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_open_circuit_blocks_polling_for_sixty_seconds",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_open_circuit_blocks_polling_for_sixty_seconds",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_open_circuit_blocks_polling_for_sixty_seconds",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_only_one_probe_is_allowed_while_half_open",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_only_one_probe_is_allowed_while_half_open",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_only_one_probe_is_allowed_while_half_open",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_successful_probe_closes_the_circuit",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_successful_probe_closes_the_circuit",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_successful_probe_closes_the_circuit",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_failed_probe_keeps_the_circuit_open",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_failed_probe_keeps_the_circuit_open",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_failed_probe_keeps_the_circuit_open",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_success_resets_the_consecutive_failure_count",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_success_resets_the_consecutive_failure_count",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_success_resets_the_consecutive_failure_count",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_circuit_state_is_independent_per_station",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_circuit_state_is_independent_per_station",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_circuit_state_is_independent_per_station",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_parses_the_stationboard_entries",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_parses_the_stationboard_entries",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_parses_the_stationboard_entries",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_raises_for_non_2xx_responses",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_raises_for_non_2xx_responses",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_raises_for_non_2xx_responses",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_raises_for_transport_errors",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_raises_for_transport_errors",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_raises_for_transport_errors",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_raises_for_timeouts",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_raises_for_timeouts",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_raises_for_timeouts",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_uses_a_ten_second_default_timeout",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_uses_a_ten_second_default_timeout",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_uses_a_ten_second_default_timeout",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_client_puts_the_station_id_into_the_request",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_client_puts_the_station_id_into_the_request",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_client_puts_the_station_id_into_the_request",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_extract_entries_returns_the_stationboard_list",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_extract_entries_returns_the_stationboard_list",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_extract_entries_returns_the_stationboard_list",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_default_poll_interval_is_thirty_seconds",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_default_poll_interval_is_thirty_seconds",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_default_poll_interval_is_thirty_seconds",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_failed_poll_is_reported_to_the_circuit_breaker",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_failed_poll_is_reported_to_the_circuit_breaker",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_failed_poll_is_reported_to_the_circuit_breaker",
-        "outcome": "failed",
-        "message": "ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'",
-        "details": "tests\\test_ingest_resilience_unit.py:390: in test_failed_poll_is_reported_to_the_circuit_breaker\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_five_failed_polls_open_the_station_circuit",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_five_failed_polls_open_the_station_circuit",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_five_failed_polls_open_the_station_circuit",
-        "outcome": "failed",
-        "message": "ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'",
-        "details": "tests\\test_ingest_resilience_unit.py:412: in test_five_failed_polls_open_the_station_circuit\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_hundred_consecutive_failures_do_not_break_the_service",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_hundred_consecutive_failures_do_not_break_the_service",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_hundred_consecutive_failures_do_not_break_the_service",
-        "outcome": "failed",
-        "message": "ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'",
-        "details": "tests\\test_ingest_resilience_unit.py:431: in test_hundred_consecutive_failures_do_not_break_the_service\n    asyncio.run(service.poll_station(\"st-gallen\"))\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:195: in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\runners.py:118: in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nC:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_3.12.2800.0_x64__qbz5n2kfra8p0\\Lib\\asyncio\\base_events.py:691: in run_until_complete\n    return future.result()\n           ^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\services\\ingest_service.py:145: in poll_station\n    station = self.station_config.get_station(station_id)\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nsrc\\ostschweiz_live\\domain\\station_config.py:110: in get_station\n    raise UnknownStationError(station_id)\nE   ostschweiz_live.domain.station_config.UnknownStationError: Unknown station id: 'st-gallen'"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_publish_changes_sends_one_message_per_changed_departure",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_publish_changes_sends_one_message_per_changed_departure",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_publish_changes_sends_one_message_per_changed_departure",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_publish_changes_stays_silent_for_an_unchanged_poll",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_publish_changes_stays_silent_for_an_unchanged_poll",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_publish_changes_stays_silent_for_an_unchanged_poll",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_update_payload_carries_the_identity_and_the_delay",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_update_payload_carries_the_identity_and_the_delay",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_update_payload_carries_the_identity_and_the_delay",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_upsert_deduplicates_by_natural_key",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_upsert_deduplicates_by_natural_key",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_upsert_deduplicates_by_natural_key",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_upsert_returns_no_changes_for_an_identical_poll",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_upsert_returns_no_changes_for_an_identical_poll",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_upsert_returns_no_changes_for_an_identical_poll",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_two_departures_ten_minutes_apart_are_distinct",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_two_departures_ten_minutes_apart_are_distinct",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_two_departures_ten_minutes_apart_are_distinct",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_upsert_ignores_the_station_when_the_line_differs",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_upsert_ignores_the_station_when_the_line_differs",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_upsert_ignores_the_station_when_the_line_differs",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_ingest_resilience_unit.py::OstschweizLive::test_delay_samples_skip_cancelled_and_null_delay_departures",
-        "file": "workspace/tests/test_ingest_resilience_unit.py",
+        "nodeid": "tests/test_ingest_resilience_unit.py::test_delay_samples_skip_cancelled_and_null_delay_departures",
+        "file": "tests/test_ingest_resilience_unit.py",
         "name": "test_delay_samples_skip_cancelled_and_null_delay_departures",
-        "outcome": "failed",
-        "message": "assert 0 == 1\n +  where 0 = len([])",
-        "details": "tests\\test_ingest_resilience_unit.py:657: in test_delay_samples_skip_cancelled_and_null_delay_departures\n    assert len(stats) == 1\nE   assert 0 == 1\nE    +  where 0 = len([])"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_converts_winter_offset_to_utc_z",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_converts_winter_offset_to_utc_z",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_converts_winter_offset_to_utc_z",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:86: in test_normalize_converts_winter_offset_to_utc_z\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_first_ambiguous_autumn_hour_to_utc",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_first_ambiguous_autumn_hour_to_utc",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_first_ambiguous_autumn_hour_to_utc",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:101: in test_normalize_first_ambiguous_autumn_hour_to_utc\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:112: in test_normalize_second_ambiguous_autumn_hour_to_utc_and_keep_distinct\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_midnight_rollover_uses_previous_utc_date",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_midnight_rollover_uses_previous_utc_date",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_midnight_rollover_uses_previous_utc_date",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:132: in test_normalize_midnight_rollover_uses_previous_utc_date\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_spring_forward_uses_explicit_summer_offset",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_spring_forward_uses_explicit_summer_offset",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_spring_forward_uses_explicit_summer_offset",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:145: in test_normalize_spring_forward_uses_explicit_summer_offset\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_to_utc_iso_always_emits_z_suffix",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_to_utc_iso_always_emits_z_suffix",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_to_utc_iso_always_emits_z_suffix",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_compute_delay_returns_seconds_between_planned_and_prognosis",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_compute_delay_returns_seconds_between_planned_and_prognosis",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_compute_delay_returns_seconds_between_planned_and_prognosis",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_compute_delay_returns_none_when_prognosis_missing",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_compute_delay_returns_none_when_prognosis_missing",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_compute_delay_returns_none_when_prognosis_missing",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_derive_has_real_time_requires_prognosis",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_derive_has_real_time_requires_prognosis",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_derive_has_real_time_requires_prognosis",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_prognosis_sets_delay_and_real_time_flag",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_prognosis_sets_delay_and_real_time_flag",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_prognosis_sets_delay_and_real_time_flag",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:203: in test_normalize_prognosis_sets_delay_and_real_time_flag\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_absent_or_null_prognosis_yields_null_delay",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_absent_or_null_prognosis_yields_null_delay",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_absent_or_null_prognosis_yields_null_delay",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:221: in test_normalize_absent_or_null_prognosis_yields_null_delay\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_normalize_preserves_cancelled_flag",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_preserves_cancelled_flag",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_normalize_preserves_cancelled_flag",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:251: in test_normalize_preserves_cancelled_flag\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_uses_utc_planned_instant",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_uses_utc_planned_instant",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_uses_utc_planned_instant",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_ignores_prognosis_and_cancelled_state",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_ignores_prognosis_and_cancelled_state",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_ignores_prognosis_and_cancelled_state",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_changes_when_a_key_field_changes[overrides0]",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_changes_when_a_key_field_changes[overrides0]",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_changes_when_a_key_field_changes[overrides0]",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_changes_when_a_key_field_changes[overrides1]",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_changes_when_a_key_field_changes[overrides1]",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_changes_when_a_key_field_changes[overrides1]",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_changes_when_a_key_field_changes[overrides2]",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_changes_when_a_key_field_changes[overrides2]",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_changes_when_a_key_field_changes[overrides2]",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_identity_key_differs_for_departures_ten_minutes_apart",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_identity_key_differs_for_departures_ten_minutes_apart",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_identity_key_differs_for_departures_ten_minutes_apart",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_normalizer_unit.py::OstschweizLive::test_reingested_departure_with_changed_prognosis_keeps_identity_key",
-        "file": "workspace/tests/test_normalizer_unit.py",
+        "nodeid": "tests/test_normalizer_unit.py::test_reingested_departure_with_changed_prognosis_keeps_identity_key",
+        "file": "tests/test_normalizer_unit.py",
         "name": "test_reingested_departure_with_changed_prognosis_keeps_identity_key",
-        "outcome": "failed",
-        "message": "StopIteration",
-        "details": "tests\\test_normalizer_unit.py:339: in test_reingested_departure_with_changed_prognosis_keeps_identity_key\n    station = _st_gallen(stations)\n              ^^^^^^^^^^^^^^^^^^^^\ntests\\test_normalizer_unit.py:30: in _st_gallen\n    return next(station for station in stations if station.id == \"st-gallen\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   StopIteration"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_stations_returns_exactly_the_five_configured_names",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_stations_returns_exactly_the_five_configured_names",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_stations_returns_exactly_the_five_configured_names",
-        "outcome": "failed",
-        "message": "AssertionError: assert {'gss': 'St. ...ssau SG', ...} == {'st-gallen':...uchs SG', ...}\n  \n  Omitting 1 identical items, use -vv to show\n  Left contains 4 more items:\n  {'gossau': 'Gossau SG',\n   'gss': 'St. Gallen',\n   'stfiden': 'St. Fiden',\n   'wittenbach': 'Wittenbach'}...\n  \n  ...Full output truncated, use '-vv' to show",
-        "details": "tests\\test_realtime_contract_api.py:117: in test_stations_returns_exactly_the_five_configured_names\n    assert mapping == _STATION_NAMES\nE   AssertionError: assert {'gss': 'St. ...ssau SG', ...} == {'st-gallen':...uchs SG', ...}\nE     \nE     Omitting 1 identical items, use -vv to show\nE     Left contains 4 more items:\nE     {'gossau': 'Gossau SG',\nE      'gss': 'St. Gallen',\nE      'stfiden': 'St. Fiden',\nE      'wittenbach': 'Wittenbach'}...\nE     \nE     ...Full output truncated, use '-vv' to show"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_st_gallen_is_available_for_preselection",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_st_gallen_is_available_for_preselection",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_st_gallen_is_available_for_preselection",
-        "outcome": "failed",
-        "message": "KeyError: 'st-gallen'",
-        "details": "tests\\test_realtime_contract_api.py:126: in test_st_gallen_is_available_for_preselection\n    assert mapping[\"st-gallen\"] == \"St. Gallen\"\n           ^^^^^^^^^^^^^^^^^^^^\nE   KeyError: 'st-gallen'"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_station_picker_includes_gossau_sg_from_configuration",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_station_picker_includes_gossau_sg_from_configuration",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_station_picker_includes_gossau_sg_from_configuration",
-        "outcome": "failed",
-        "message": "KeyError: 'gossau-sg'",
-        "details": "tests\\test_realtime_contract_api.py:141: in test_station_picker_includes_gossau_sg_from_configuration\n    assert mapping[\"gossau-sg\"] == \"Gossau SG\"\n           ^^^^^^^^^^^^^^^^^^^^\nE   KeyError: 'gossau-sg'"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_switching_to_gossau_returns_that_stations_board",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_switching_to_gossau_returns_that_stations_board",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_switching_to_gossau_returns_that_stations_board",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:164: in test_switching_to_gossau_returns_that_stations_board\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_board_returns_limit_30_sorted_by_planned_departure",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_board_returns_limit_30_sorted_by_planned_departure",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_board_returns_limit_30_sorted_by_planned_departure",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:194: in test_board_returns_limit_30_sorted_by_planned_departure\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_board_rows_contain_fields_needed_for_in_place_updates",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_board_rows_contain_fields_needed_for_in_place_updates",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_board_rows_contain_fields_needed_for_in_place_updates",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:225: in test_board_rows_contain_fields_needed_for_in_place_updates\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_board_preserves_cancelled_flag",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_board_preserves_cancelled_flag",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_board_preserves_cancelled_flag",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:264: in test_board_preserves_cancelled_flag\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_board_is_not_stale_after_a_recent_successful_poll",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_board_is_not_stale_after_a_recent_successful_poll",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_board_is_not_stale_after_a_recent_successful_poll",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:291: in test_board_is_not_stale_after_a_recent_successful_poll\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_board_is_stale_after_90_seconds_without_a_successful_poll",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_board_is_stale_after_90_seconds_without_a_successful_poll",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_board_is_stale_after_90_seconds_without_a_successful_poll",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:311: in test_board_is_stale_after_90_seconds_without_a_successful_poll\n    assert response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_staleness_clears_after_a_fresh_successful_poll",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_staleness_clears_after_a_fresh_successful_poll",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_staleness_clears_after_a_fresh_successful_poll",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_realtime_contract_api.py:336: in test_staleness_clears_after_a_fresh_successful_poll\n    assert stale_response.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_stats_returns_empty_list_when_there_is_no_delay_data",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_stats_returns_empty_list_when_there_is_no_delay_data",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_stats_returns_empty_list_when_there_is_no_delay_data",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_stats_returns_hourly_averages_including_zero_and_large_delays",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_stats_returns_hourly_averages_including_zero_and_large_delays",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_stats_returns_hourly_averages_including_zero_and_large_delays",
-        "outcome": "error",
-        "message": "failed on setup with \"AttributeError: DelayStatsRepository exposes none of the expected methods ['record_sample', 'upsert_sample', 'record_departure', 'add_sample', 'save_sample', 'record', 'upsert']\"",
-        "details": "tests\\conftest.py:559: in seed_delay_sample\n    writer = _require_callable(repository, _DELAY_SAMPLE_WRITERS)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests\\conftest.py:135: in _require_callable\n    raise AttributeError(\nE   AttributeError: DelayStatsRepository exposes none of the expected methods ['record_sample', 'upsert_sample', 'record_departure', 'add_sample', 'save_sample', 'record', 'upsert']"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_stats_can_be_filtered_by_station",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_stats_can_be_filtered_by_station",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_stats_can_be_filtered_by_station",
-        "outcome": "error",
-        "message": "failed on setup with \"AttributeError: DelayStatsRepository exposes none of the expected methods ['record_sample', 'upsert_sample', 'record_departure', 'add_sample', 'save_sample', 'record', 'upsert']\"",
-        "details": "tests\\conftest.py:559: in seed_delay_sample\n    writer = _require_callable(repository, _DELAY_SAMPLE_WRITERS)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests\\conftest.py:135: in _require_callable\n    raise AttributeError(\nE   AttributeError: DelayStatsRepository exposes none of the expected methods ['record_sample', 'upsert_sample', 'record_departure', 'add_sample', 'save_sample', 'record', 'upsert']"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_realtime_contract_api.py::OstschweizLive::test_reconnecting_websocket_client_receives_a_fresh_snapshot",
-        "file": "workspace/tests/test_realtime_contract_api.py",
+        "nodeid": "tests/test_realtime_contract_api.py::test_reconnecting_websocket_client_receives_a_fresh_snapshot",
+        "file": "tests/test_realtime_contract_api.py",
         "name": "test_reconnecting_websocket_client_receives_a_fresh_snapshot",
-        "outcome": "failed",
-        "message": "starlette.websockets.WebSocketDisconnect",
-        "details": "tests\\test_realtime_contract_api.py:466: in test_reconnecting_websocket_client_receives_a_fresh_snapshot\n    first_snapshot = websocket.receive_json()\n                     ^^^^^^^^^^^^^^^^^^^^^^^^\n.venv\\Lib\\site-packages\\starlette\\testclient.py:190: in receive_json\n    self._raise_on_close(message)\n.venv\\Lib\\site-packages\\starlette\\testclient.py:143: in _raise_on_close\n    raise WebSocketDisconnect(code=message.get(\"code\", 1000), reason=message.get(\"reason\", \"\"))\nE   starlette.websockets.WebSocketDisconnect"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_default_retention_constants_match_nfr_009",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_default_retention_constants_match_nfr_009",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_default_retention_constants_match_nfr_009",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_default_cutoffs_are_seven_and_ninety_days_before_now",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_default_cutoffs_are_seven_and_ninety_days_before_now",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_default_cutoffs_are_seven_and_ninety_days_before_now",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_configured_retention_days_shift_the_cutoffs",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_configured_retention_days_shift_the_cutoffs",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_configured_retention_days_shift_the_cutoffs",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_cutoffs_follow_the_injected_clock",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_cutoffs_follow_the_injected_clock",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_cutoffs_follow_the_injected_clock",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_purges_departures_older_than_seven_days",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_purges_departures_older_than_seven_days",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_purges_departures_older_than_seven_days",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_keeps_departures_inside_the_seven_day_window",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_keeps_departures_inside_the_seven_day_window",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_keeps_departures_inside_the_seven_day_window",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_purge_departures_reports_the_exact_number_of_deleted_rows",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_purge_departures_reports_the_exact_number_of_deleted_rows",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_purge_departures_reports_the_exact_number_of_deleted_rows",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_purges_delay_samples_older_than_ninety_days",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_purges_delay_samples_older_than_ninety_days",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_purges_delay_samples_older_than_ninety_days",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_purge_aggregates_reports_the_exact_number_of_deleted_samples",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_purge_aggregates_reports_the_exact_number_of_deleted_samples",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_purge_aggregates_reports_the_exact_number_of_deleted_samples",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_keeps_delay_samples_inside_the_retention_window",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_keeps_delay_samples_inside_the_retention_window",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_keeps_delay_samples_inside_the_retention_window",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_run_purges_departures_and_delay_samples",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_run_purges_departures_and_delay_samples",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_run_purges_departures_and_delay_samples",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_run_applies_the_two_windows_independently",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_run_applies_the_two_windows_independently",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_run_applies_the_two_windows_independently",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_second_run_is_a_noop",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_second_run_is_a_noop",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_second_run_is_a_noop",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_run_async_purges_expired_departures",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_run_async_purges_expired_departures",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_run_async_purges_expired_departures",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_run_logs_the_retention_work",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_run_logs_the_retention_work",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_run_logs_the_retention_work",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_retention_job_unit.py::OstschweizLive::test_repr_identifies_the_job",
-        "file": "workspace/tests/test_retention_job_unit.py",
+        "nodeid": "tests/test_retention_job_unit.py::test_repr_identifies_the_job",
+        "file": "tests/test_retention_job_unit.py",
         "name": "test_repr_identifies_the_job",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_list_stations_returns_200_and_five_objects",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_list_stations_returns_200_and_five_objects",
+        "file": "tests/test_stations_api.py",
         "name": "test_list_stations_returns_200_and_five_objects",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_list_stations_is_served_as_json",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_list_stations_is_served_as_json",
+        "file": "tests/test_stations_api.py",
         "name": "test_list_stations_is_served_as_json",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_list_stations_objects_have_non_empty_id_and_name",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_list_stations_objects_have_non_empty_id_and_name",
+        "file": "tests/test_stations_api.py",
         "name": "test_list_stations_objects_have_non_empty_id_and_name",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_list_stations_matches_the_configured_ids_and_names",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_list_stations_matches_the_configured_ids_and_names",
+        "file": "tests/test_stations_api.py",
         "name": "test_list_stations_matches_the_configured_ids_and_names",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_empty_station_config_returns_empty_json_array",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_empty_station_config_returns_empty_json_array",
+        "file": "tests/test_stations_api.py",
         "name": "test_empty_station_config_returns_empty_json_array",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_six_station_config_is_exposed_without_code_change",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_six_station_config_is_exposed_without_code_change",
+        "file": "tests/test_stations_api.py",
         "name": "test_six_station_config_is_exposed_without_code_change",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_added_gossau_station_appears_with_its_configured_name",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_added_gossau_station_appears_with_its_configured_name",
+        "file": "tests/test_stations_api.py",
         "name": "test_added_gossau_station_appears_with_its_configured_name",
-        "outcome": "failed",
-        "message": "AssertionError: assert 'gossau-sg' in {'gss': {'id': 'gss', 'name': 'St. Gallen'}, 'stfiden': {'id': 'stfiden', 'name': 'St. Fiden'}, 'wittenbach': {'id': 'wittenbach', 'name': 'Wittenbach'}, 'gossau': {'id': 'gossau', 'name': 'Gossau SG'}, ...}",
-        "details": "tests\\test_stations_api.py:124: in test_added_gossau_station_appears_with_its_configured_name\n    assert \"gossau-sg\" in by_id\nE   AssertionError: assert 'gossau-sg' in {'gss': {'id': 'gss', 'name': 'St. Gallen'}, 'stfiden': {'id': 'stfiden', 'name': 'St. Fiden'}, 'wittenbach': {'id': 'wittenbach', 'name': 'Wittenbach'}, 'gossau': {'id': 'gossau', 'name': 'Gossau SG'}, ...}"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_five_and_six_station_apps_report_their_own_configuration",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_five_and_six_station_apps_report_their_own_configuration",
+        "file": "tests/test_stations_api.py",
         "name": "test_five_and_six_station_apps_report_their_own_configuration",
-        "outcome": "failed",
-        "message": "AssertionError: assert 'gossau-sg' in ({'gossau', 'gss', 'rorschach', 'stfiden', 'wil-sg', 'wittenbach'} - {'gossau', 'gss', 'rorschach', 'stfiden', 'wittenbach'})",
-        "details": "tests\\test_stations_api.py:143: in test_five_and_six_station_apps_report_their_own_configuration\n    assert \"gossau-sg\" in six_ids - five_ids\nE   AssertionError: assert 'gossau-sg' in ({'gossau', 'gss', 'rorschach', 'stfiden', 'wil-sg', 'wittenbach'} - {'gossau', 'gss', 'rorschach', 'stfiden', 'wittenbach'})"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_station_missing_from_the_config_file_is_unknown",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_station_missing_from_the_config_file_is_unknown",
+        "file": "tests/test_stations_api.py",
         "name": "test_station_missing_from_the_config_file_is_unknown",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_unknown_station_departures_returns_404_with_error",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_unknown_station_departures_returns_404_with_error",
+        "file": "tests/test_stations_api.py",
         "name": "test_unknown_station_departures_returns_404_with_error",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_unknown_station_error_body_is_json",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_unknown_station_error_body_is_json",
+        "file": "tests/test_stations_api.py",
         "name": "test_unknown_station_error_body_is_json",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_unknown_station_is_rejected_with_another_station_config",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_unknown_station_is_rejected_with_another_station_config",
+        "file": "tests/test_stations_api.py",
         "name": "test_unknown_station_is_rejected_with_another_station_config",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_configured_station_departures_is_not_rejected",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_configured_station_departures_is_not_rejected",
+        "file": "tests/test_stations_api.py",
         "name": "test_configured_station_departures_is_not_rejected",
-        "outcome": "failed",
-        "message": "assert 404 == 200\n +  where 404 = <Response [404 Not Found]>.status_code",
-        "details": "tests\\test_stations_api.py:201: in test_configured_station_departures_is_not_rejected\n    assert known.status_code == 200\nE   assert 404 == 200\nE    +  where 404 = <Response [404 Not Found]>.status_code"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_station_list_needs_no_authentication",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_station_list_needs_no_authentication",
+        "file": "tests/test_stations_api.py",
         "name": "test_station_list_needs_no_authentication",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_station_list_sets_no_cookies",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_station_list_sets_no_cookies",
+        "file": "tests/test_stations_api.py",
         "name": "test_station_list_sets_no_cookies",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_departures_and_error_responses_set_no_cookies",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_departures_and_error_responses_set_no_cookies",
+        "file": "tests/test_stations_api.py",
         "name": "test_departures_and_error_responses_set_no_cookies",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stations_api.py::OstschweizLive::test_station_payloads_contain_no_user_identifiers",
-        "file": "workspace/tests/test_stations_api.py",
+        "nodeid": "tests/test_stations_api.py::test_station_payloads_contain_no_user_identifiers",
+        "file": "tests/test_stations_api.py",
         "name": "test_station_payloads_contain_no_user_identifiers",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_hourly_stats_average_three_s1_delays_of_one_hour",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_hourly_stats_average_three_s1_delays_of_one_hour",
+        "file": "tests/test_stats_api.py",
         "name": "test_hourly_stats_average_three_s1_delays_of_one_hour",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_statistics_are_grouped_per_line_and_hour",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_statistics_are_grouped_per_line_and_hour",
+        "file": "tests/test_stats_api.py",
         "name": "test_statistics_are_grouped_per_line_and_hour",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_no_samples_returns_empty_array",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_no_samples_returns_empty_array",
+        "file": "tests/test_stats_api.py",
         "name": "test_no_samples_returns_empty_array",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_departure_older_than_24_hours_does_not_contribute",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_departure_older_than_24_hours_does_not_contribute",
+        "file": "tests/test_stats_api.py",
         "name": "test_departure_older_than_24_hours_does_not_contribute",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_hours_query_parameter_widens_the_window_to_seven_days",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_hours_query_parameter_widens_the_window_to_seven_days",
+        "file": "tests/test_stats_api.py",
         "name": "test_hours_query_parameter_widens_the_window_to_seven_days",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_station_query_parameter_filters_the_entries",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_station_query_parameter_filters_the_entries",
+        "file": "tests/test_stats_api.py",
         "name": "test_station_query_parameter_filters_the_entries",
-        "outcome": "failed",
-        "message": "AssertionError: assert [] == ['S5']\n  \n  Right contains one more item: 'S5'\n  Use -v to get more diff",
-        "details": "tests\\test_stats_api.py:254: in test_station_query_parameter_filters_the_entries\n    assert [entry[\"line\"] for entry in entries] == [\"S5\"]\nE   AssertionError: assert [] == ['S5']\nE     \nE     Right contains one more item: 'S5'\nE     Use -v to get more diff"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_hours_query_parameter_outside_the_documented_range_is_rejected[0]",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_hours_query_parameter_outside_the_documented_range_is_rejected[0]",
+        "file": "tests/test_stats_api.py",
         "name": "test_hours_query_parameter_outside_the_documented_range_is_rejected[0]",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_hours_query_parameter_outside_the_documented_range_is_rejected[169]",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_hours_query_parameter_outside_the_documented_range_is_rejected[169]",
+        "file": "tests/test_stats_api.py",
         "name": "test_hours_query_parameter_outside_the_documented_range_is_rejected[169]",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_null_delay_is_excluded_from_the_average",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_null_delay_is_excluded_from_the_average",
+        "file": "tests/test_stats_api.py",
         "name": "test_null_delay_is_excluded_from_the_average",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_stats_api.py::OstschweizLive::test_cancelled_departures_are_excluded_from_delay_statistics",
-        "file": "workspace/tests/test_stats_api.py",
+        "nodeid": "tests/test_stats_api.py::test_cancelled_departures_are_excluded_from_delay_statistics",
+        "file": "tests/test_stats_api.py",
         "name": "test_cancelled_departures_are_excluded_from_delay_statistics",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_websocket_api.py::OstschweizLive::test_websocket_snapshot_on_connect",
-        "file": "workspace/tests/test_websocket_api.py",
+        "nodeid": "tests/test_websocket_api.py::test_websocket_snapshot_on_connect",
+        "file": "tests/test_websocket_api.py",
         "name": "test_websocket_snapshot_on_connect",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_websocket_api.py::OstschweizLive::test_websocket_receives_update",
-        "file": "workspace/tests/test_websocket_api.py",
+        "nodeid": "tests/test_websocket_api.py::test_websocket_receives_update",
+        "file": "tests/test_websocket_api.py",
         "name": "test_websocket_receives_update",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_websocket_api.py::OstschweizLive::test_websocket_unknown_station_closes_4404",
-        "file": "workspace/tests/test_websocket_api.py",
+        "nodeid": "tests/test_websocket_api.py::test_websocket_unknown_station_closes_4404",
+        "file": "tests/test_websocket_api.py",
         "name": "test_websocket_unknown_station_closes_4404",
         "outcome": "passed",
         "message": "",
         "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_websocket_api.py::OstschweizLive::test_websocket_disconnect_cleans_up_subscription",
-        "file": "workspace/tests/test_websocket_api.py",
+        "nodeid": "tests/test_websocket_api.py::test_websocket_disconnect_cleans_up_subscription",
+        "file": "tests/test_websocket_api.py",
         "name": "test_websocket_disconnect_cleans_up_subscription",
-        "outcome": "failed",
-        "message": "assert 0 == 1\n +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B4A03320>.active_subscriptions",
-        "details": "tests\\test_websocket_api.py:123: in test_websocket_disconnect_cleans_up_subscription\n    assert bus.active_subscriptions == 1\nE   assert 0 == 1\nE    +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B4A03320>.active_subscriptions"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       },
       {
-        "nodeid": "workspace/tests/test_websocket_api.py::OstschweizLive::test_websocket_many_clients_single_subscription",
-        "file": "workspace/tests/test_websocket_api.py",
+        "nodeid": "tests/test_websocket_api.py::test_websocket_many_clients_single_subscription",
+        "file": "tests/test_websocket_api.py",
         "name": "test_websocket_many_clients_single_subscription",
-        "outcome": "failed",
-        "message": "assert 0 == 1\n +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B2D9CB30>.active_subscriptions",
-        "details": "tests\\test_websocket_api.py:147: in test_websocket_many_clients_single_subscription\n    assert bus.active_subscriptions == 1\nE   assert 0 == 1\nE    +  where 0 = <ostschweiz_live.services.redis_bus.RedisBus object at 0x000001A9B2D9CB30>.active_subscriptions"
+        "outcome": "passed",
+        "message": "",
+        "details": ""
       }
     ],
-    "label": "manual"
+    "label": "fix round 2"
   },
   "history": [
     {
@@ -1790,6 +1790,21 @@
       "at": "2026-11-29T00:20:17+00:00",
       "label": "manual",
       "summary": "timed out"
+    },
+    {
+      "at": "2026-11-29T00:23:26+00:00",
+      "label": "manual",
+      "summary": "119 passed, 43 failed, 2 error(s), 9 skipped"
+    },
+    {
+      "at": "2026-11-29T00:28:10+00:00",
+      "label": "manual",
+      "summary": "119 passed, 43 failed, 2 error(s), 9 skipped"
+    },
+    {
+      "at": "2026-11-29T00:33:34+00:00",
+      "label": "fix round 1",
+      "summary": "159 passed, 3 failed, 2 error(s), 9 skipped"
     }
   ],
   "fix_rounds": [
@@ -1807,7 +1822,49 @@
       ],
       "before": "timed out",
       "after": "timed out"
+    },
+    {
+      "round": 1,
+      "at": "2026-11-29T00:33:34+00:00",
+      "analysis": "Two root causes explain the listed failures. First, the shared station fixtures in tests/conftest.py mount station ids gss/stfiden/wittenbach/gossau/rorschach and a six-station extra 'wil-sg', while the requirements-derived acceptance tests address St. Gallen as 'st-gallen' (with wil-sg, rorschach, buchs-sg, heerbrugg) and add 'gossau-sg'; therefore GET /stations/st-gallen/departures returns 404 and /ws/stations/st-gallen is closed with 4404. Second, IngestService.poll_station propagates StationboardUnavailable without recording the failure with the per-station circuit breaker, so a timed-out request is never counted and five consecutive poll_station calls abort the scenario instead of opening the breaker (REQ-002/REQ-010).",
+      "fixes": [
+        {
+          "path": "tests/conftest.py",
+          "target": "test",
+          "reason": "The mounted-station fixture data is wrong: the acceptance tests derived from REQ-013/REQ-014/REQ-021 address the configured stations as st-gallen, wil-sg, rorschach, buchs-sg and heerbrugg, and REQ-027 expects the sixth station to be 'Gossau SG' with id gossau-sg. The current fixture uses gss/stfiden/wittenbach/gossau/rorschach and adds wil-sg, so configured boards 404 and the WebSocket is rejected as unknown.",
+          "instructions": "In tests/conftest.py replace DEFAULT_STATION_ENTRIES with exactly: ({\"id\": \"st-gallen\", \"name\": \"St. Gallen\", \"upstream_id\": \"8506302\"}, {\"id\": \"wil-sg\", \"name\": \"Wil SG\", \"upstream_id\": \"8506200\"}, {\"id\": \"rorschach\", \"name\": \"Rorschach\", \"upstream_id\": \"8506311\"}, {\"id\": \"buchs-sg\", \"name\": \"Buchs SG\", \"upstream_id\": \"8506321\"}, {\"id\": \"heerbrugg\", \"name\": \"Heerbrugg\", \"upstream_id\": \"8506324\"}). Replace EXTRA_STATION_ENTRY with {\"id\": \"gossau-sg\", \"name\": \"Gossau SG\", \"upstream_id\": \"8506215\"}. Also point GOSSAU_ENTRY at the same gossau-sg/Gossau SG entry so the 'Gossau SG' constant refers to the added station. Keep five_station_config/six_station_config/zero_station_config writing these entries unchanged in structure."
+        },
+        {
+          "path": "ostschweiz_live/services/ingest_service.py",
+          "target": "code",
+          "reason": "REQ-002 requires a timed-out stationboard request to be counted as a failed attempt by the circuit breaker, and REQ-010 requires five consecutive failures to open the per-station circuit. Currently poll_station() does not record breaker failures at all and re-raises StationboardUnavailable, so the acceptance scenario (five poll_station calls) raises on the first call and the breaker never sees the timeouts; only the private _station_loop performs counting.",
+          "instructions": "Change `async def poll_station(self, station_id: str) -> None` to `async def poll_station(self, station_id: str) -> bool`. Wrap the fetch as: try: entries = await self.client.fetch_stationboard(station.upstream_id) except StationboardUnavailable as exc: self.breaker.record_failure(station_id); logger.warning(\"Stationboard request for station %s failed (%s)\", station_id, exc); return False. On a successful fetch call self.breaker.record_success(station_id) immediately, keep the existing normalization/upsert/publish logic, and end with `return True` (remove the 'Raises StationboardUnavailable' docstring text). Then rewrite the body of `_station_loop` to consume the bool: call `succeeded = await self.poll_station(station_id)` inside the existing try/except (keep asyncio.CancelledError re-raise and the generic `except Exception` branch that calls `self._release_probe` and sleeps `self.poll_interval_seconds`); on `succeeded is False` compute `delay = self._failure_delay(station_id, failures + 1)`, increment failures, log, and `await self._sleep(delay)`; on success reset failures to 0 and sleep `max(0.0, float(self.poll_interval_seconds) - (loop.time() - started_at))`. Remove the loop's own `self.breaker.record_failure(...)` and `self.breaker.record_success(...)` calls so failures/successes are counted exactly once in poll_station."
+        }
+      ],
+      "before": "119 passed, 43 failed, 2 error(s), 9 skipped",
+      "after": "159 passed, 3 failed, 2 error(s), 9 skipped"
+    },
+    {
+      "round": 2,
+      "at": "2026-11-29T00:35:14+00:00",
+      "analysis": "Three distinct root causes. (1) DelayStatsRepository.hourly_stats applies an upper bound `planned_departure <= now`, so deterministic samples planned in 2030 (the suite's fixed future clock) are excluded from the aggregates, producing an empty list where REQ-016 only requires excluding samples older than 24 hours. (2) tests/conftest.py seeds single samples through a writer method (`record_sample`/`record_departure`/...) that DelayStatsRepository does not expose — it only has the bulk `record_departures(list)`, so the fixture fails at setup. (3) RedisBus.subscribe_station returns early in in-process mode and never records a logical subscription, so active_subscriptions is 0 while clients are connected, violating the one-subscription-per-station contract asserted by NFR-001/REQ-018/REQ-020.",
+      "fixes": [
+        {
+          "path": "ostschweiz_live/persistence/delay_stats_repository.py",
+          "target": "code",
+          "reason": "REQ-016 only requires excluding samples older than 24 hours; the extra upper bound `planned_departure <= now_iso` drops every sample planned in the future relative to the wall clock, so hourly_stats returns [] for the deterministic 2030 fixtures (test_delay_samples_skip_cancelled_and_null_delay_departures, test_stats_returns_hourly_averages_including_zero_and_large_delays, test_stats_can_be_filtered_by_station). In addition the repository is missing a single-sample write entry point required by the shared seeding fixture.",
+          "instructions": "In `hourly_stats`, remove the upper bound: change the SQL to `\"SELECT line, hour_start, planned_departure, delay_seconds, cancelled FROM delay_samples WHERE planned_departure >= ?\"` and `params` to `[cutoff_iso]` (delete the now-unused `now_iso` variable and the `AND planned_departure <= ?` clause plus its parameter). Keep the Python-side filtering of `cancelled` and null/NaN `delay_seconds` exactly as is. Also add a public single-sample writer: `def record_sample(self, departure: Departure) -> None:` whose body is `self.record_departures([departure])` (docstring: records one delay observation for a single departure, REQ-016) so tests/conftest.py's `seed_delay_sample` resolves a writer method."
+        },
+        {
+          "path": "ostschweiz_live/services/redis_bus.py",
+          "target": "code",
+          "reason": "REQ-018/NFR-001/REQ-020 require exactly one subscription per station while clients are connected and zero after the last client disconnects. In in-process mode `subscribe_station` returns before creating anything, so `active_subscriptions` stays 0 and the websocket cleanup tests fail.",
+          "instructions": "In `subscribe_station`, delete the `if self.is_local: return` early exit so a listener task is registered in both modes. Compute the coroutine as `self._listen_local(station_id) if self.is_local else self._listen(station_id)` and create the task exactly as today (`self.subscriptions[station_id] = task`, still guarded by the existing `existing is not None and not existing.done(): return` check so a second client never creates a second task). Add `async def _listen_local(self, station_id: str) -> None:` that keeps a logical subscription alive without delivering anything (delivery in local mode is done by `publish_change` -> `_dispatch`, so do not dispatch here to avoid duplicates): `try: await asyncio.Event().wait() except asyncio.CancelledError: raise`. `unsubscribe_station`/`close` already cancel and await tasks, which brings `active_subscriptions` back to 0."
+        }
+      ],
+      "before": "159 passed, 3 failed, 2 error(s), 9 skipped",
+      "after": "164 passed, 9 skipped"
     }
   ],
-  "updated_at": "2026-11-29T00:23:26+00:00"
+  "updated_at": "2026-11-29T00:35:14+00:00"
 }

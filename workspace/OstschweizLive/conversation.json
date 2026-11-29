@@ -334,6 +334,38 @@
         "errors": 2
       },
       "ts": "2026-11-29T00:23:26+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 119 passed, 43 failed, 2 error(s), 9 skipped in 30.9 s. Use 'Auto-fix' or fix files in the Tests tab.",
+      "phase": "P5",
+      "payload": {
+        "passed": 119,
+        "failed": 43,
+        "errors": 2
+      },
+      "ts": "2026-11-29T00:28:10+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "fix",
+      "text": "Fix round 1: Two root causes explain the listed failures. First, the shared station fixtures in tests/conftest.py mount station ids gss/stfiden/wittenbach/gossau/rorschach and a six-station extra 'wil-sg', while the requirements-derived acceptance tests address St. Gallen as 'st-gallen' (with wil-sg, rorschach, buchs-sg, heerbrugg) and add 'gossau-sg'; therefore GET /stations/st-gallen/departures returns 404 and /ws/stations/st-gallen is closed with 4404. Second, IngestService.poll_station propagates StationboardUnavailable without recording the failure with the per-station circuit breaker, so a timed-out request is never counted and five consecutive poll_station calls abort the scenario instead of opening the breaker (REQ-002/REQ-010). Changed `tests/conftest.py` (test), `ostschweiz_live/services/ingest_service.py` (code). Tests: 119 passed, 43 failed, 2 error(s), 9 skipped \u2192 159 passed, 3 failed, 2 error(s), 9 skipped.",
+      "phase": "P5",
+      "payload": {
+        "round": 1
+      },
+      "ts": "2026-11-29T00:33:34+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "fix",
+      "text": "Fix round 2: Three distinct root causes. (1) DelayStatsRepository.hourly_stats applies an upper bound `planned_departure <= now`, so deterministic samples planned in 2030 (the suite's fixed future clock) are excluded from the aggregates, producing an empty list where REQ-016 only requires excluding samples older than 24 hours. (2) tests/conftest.py seeds single samples through a writer method (`record_sample`/`record_departure`/...) that DelayStatsRepository does not expose \u2014 it only has the bulk `record_departures(list)`, so the fixture fails at setup. (3) RedisBus.subscribe_station returns early in in-process mode and never records a logical subscription, so active_subscriptions is 0 while clients are connected, violating the one-subscription-per-station contract asserted by NFR-001/REQ-018/REQ-020. Changed `ostschweiz_live/persistence/delay_stats_repository.py` (code), `ostschweiz_live/services/redis_bus.py` (code). Tests: 159 passed, 3 failed, 2 error(s), 9 skipped \u2192 164 passed, 9 skipped.",
+      "phase": "P5",
+      "payload": {
+        "round": 2
+      },
+      "ts": "2026-11-29T00:35:14+00:00"
     }
   ]
 }

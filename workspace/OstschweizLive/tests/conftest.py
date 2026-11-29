@@ -15,6 +15,10 @@ Design rules
 * All timestamps used for data are fixed in the future (2030) so nothing
   depends on the wall clock, except the two fixtures that exist precisely to
   test the 90 second staleness rule.
+* The mounted station configuration uses the canonical station ids the rest of
+  the suite addresses (``st-gallen``, ``wil-sg``, ``rorschach``, ``buchs-sg``,
+  ``heerbrugg``); the optional sixth station from REQ-027 is ``gossau-sg``
+  ("Gossau SG").
 """
 
 from __future__ import annotations
@@ -55,28 +59,30 @@ RECORDED_FIXTURE_NAME = "stgallen_2025-03-04.json"
 
 #: The five default stations around St. Gallen (REQ-013 / REQ-027 / REQ-021).
 DEFAULT_STATION_ENTRIES: tuple[dict[str, str], ...] = (
-    {"id": "gss", "name": "St. Gallen", "upstream_id": "8506302"},
-    {"id": "stfiden", "name": "St. Fiden", "upstream_id": "8506303"},
-    {"id": "wittenbach", "name": "Wittenbach", "upstream_id": "8506304"},
-    {"id": "gossau", "name": "Gossau SG", "upstream_id": "8506215"},
+    {"id": "st-gallen", "name": "St. Gallen", "upstream_id": "8506302"},
+    {"id": "wil-sg", "name": "Wil SG", "upstream_id": "8506200"},
     {"id": "rorschach", "name": "Rorschach", "upstream_id": "8506311"},
+    {"id": "buchs-sg", "name": "Buchs SG", "upstream_id": "8506321"},
+    {"id": "heerbrugg", "name": "Heerbrugg", "upstream_id": "8506324"},
 )
 
-#: The Gossau SG entry (already part of the default five) exposed as a
-#: constant so tests can refer to its canonical id / name / upstream id.
+#: The "Gossau SG" station from REQ-027: it is *not* one of the five defaults,
+#: adding it to the mounted configuration file yields the six-station list.
+#: ``GOSSAU_ENTRY`` points at the very same entry so tests that talk about
+#: "Gossau SG" refer to the station added by the configuration change.
 GOSSAU_ENTRY: dict[str, str] = {
-    "id": "gossau",
+    "id": "gossau-sg",
     "name": "Gossau SG",
     "upstream_id": "8506215",
 }
 
 #: Extra station used only by the six-station configuration fixture.
 #: It must not collide with any of the :data:`DEFAULT_STATION_ENTRIES` ids.
-EXTRA_STATION_ENTRY: dict[str, str] = {
-    "id": "wil-sg",
-    "name": "Wil SG",
-    "upstream_id": "8506200",
-}
+EXTRA_STATION_ENTRY: dict[str, str] = GOSSAU_ENTRY
+
+#: The station used by most seeded departures (it is part of the default five).
+PRIMARY_STATION_ID = "st-gallen"
+PRIMARY_STATION_UPSTREAM_ID = "8506302"
 
 
 # ---------------------------------------------------------------------------
@@ -299,8 +305,9 @@ def six_station_config(
 ) -> Path:
     """REQ-027: the five defaults plus a genuinely new sixth station.
 
-    ``gossau`` is part of the default five, so the extra station must be a
-    different, unique id (:data:`EXTRA_STATION_ENTRY`).
+    The added station is "Gossau SG" (``gossau-sg``), which is not part of the
+    default five, so the mounted configuration change is a real code-free
+    addition.
     """
     entries = copy.deepcopy(station_entries)
     extra = dict(EXTRA_STATION_ENTRY)
@@ -439,7 +446,7 @@ def departure_factory() -> Callable[..., Departure]:
 
     def _make(
         *,
-        station_id: str = "gss",
+        station_id: str = PRIMARY_STATION_ID,
         line: str = "IR 13",
         destination: str = "Chur",
         planned: datetime | str | None = None,
@@ -486,7 +493,7 @@ def departure_series(departure_factory: Callable[..., Departure]) -> Callable[..
     def _make(
         count: int = 5,
         *,
-        station_id: str = "gss",
+        station_id: str = PRIMARY_STATION_ID,
         line: str = "IR 13",
         destination: str = "Chur",
         start: datetime | None = None,
@@ -514,7 +521,7 @@ def delay_sample_factory(departure_factory: Callable[..., Departure]) -> Callabl
 
     def _make(
         *,
-        station_id: str = "gss",
+        station_id: str = PRIMARY_STATION_ID,
         line: str = "IR 13",
         destination: str = "Chur",
         delay_seconds: int | None = 120,
@@ -613,7 +620,11 @@ class StationboardBuilder:
     only used to compute the numeric delay in seconds.
     """
 
-    def __init__(self, station_id: str = "8506302", station_name: str = "St. Gallen") -> None:
+    def __init__(
+        self,
+        station_id: str = PRIMARY_STATION_UPSTREAM_ID,
+        station_name: str = "St. Gallen",
+    ) -> None:
         self.station_id = station_id
         self.station_name = station_name
 
@@ -712,7 +723,10 @@ def stationboard() -> StationboardBuilder:
 @pytest.fixture
 def stationboard_factory() -> Callable[..., StationboardBuilder]:
     """Build a payload builder for another upstream station."""
-    def _make(station_id: str = "8506302", station_name: str = "St. Gallen") -> StationboardBuilder:
+    def _make(
+        station_id: str = PRIMARY_STATION_UPSTREAM_ID,
+        station_name: str = "St. Gallen",
+    ) -> StationboardBuilder:
         return StationboardBuilder(station_id, station_name)
 
     return _make
@@ -724,20 +738,28 @@ def stationboard_factory() -> Callable[..., StationboardBuilder]:
 
 
 class FakeUpstream:
-    """Recorded-response double for the external stationboard API."""
+    """Recorded-response double for the external stationboard API.
+
+    Besides scripted payloads and status codes it can simulate a hanging
+    upstream (:meth:`timeout`) so timeout handling and the circuit breaker can
+    be exercised without any socket being opened.
+    """
 
     def __init__(self, base_url: str = "https://transport.opendata.ch/v1") -> None:
         self.base_url = base_url
         self.requests: list[httpx.Request] = []
         self.payloads: dict[str, Any] = {}
         self.status_codes: dict[str, int] = {}
+        self.timeouts: set[str] = set()
         self.default_payload: Any = {"station": {"id": "", "name": ""}, "stationboard": []}
         self.default_status_code = 200
+        self.default_timeout = False
 
     # -- configuration ---------------------------------------------------
     def set_stationboard(self, station: str, payload: Any, status_code: int = 200) -> "FakeUpstream":
         self.payloads[station] = payload
         self.status_codes[station] = status_code
+        self.timeouts.discard(station)
         return self
 
     def fail(self, station: str | None = None, status_code: int = 503) -> "FakeUpstream":
@@ -747,8 +769,18 @@ class FakeUpstream:
             self.status_codes[station] = status_code
         return self
 
+    def timeout(self, station: str | None = None) -> "FakeUpstream":
+        """Make requests for ``station`` (or all) raise a read timeout."""
+        if station is None:
+            self.default_timeout = True
+        else:
+            self.timeouts.add(station)
+        return self
+
     def recover(self) -> "FakeUpstream":
         self.default_status_code = 200
+        self.default_timeout = False
+        self.timeouts.clear()
         self.status_codes = {key: 200 for key in self.status_codes}
         return self
 
@@ -760,6 +792,8 @@ class FakeUpstream:
             or request.url.params.get("id")
             or ""
         )
+        if self.default_timeout or station in self.timeouts:
+            raise httpx.ReadTimeout("simulated upstream timeout", request=request)
         status_code = self.status_codes.get(station, self.default_status_code)
         if status_code >= 400:
             return httpx.Response(status_code, json={"error": "upstream unavailable"})

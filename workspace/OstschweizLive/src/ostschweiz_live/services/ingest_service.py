@@ -131,19 +131,39 @@ class IngestService:
     # ------------------------------------------------------------------
     # Polling
     # ------------------------------------------------------------------
-    async def poll_station(self, station_id: str) -> None:
+    async def poll_station(self, station_id: str) -> bool:
         """Perform one full poll cycle for a single station.
 
         Fetches the upstream stationboard, normalizes it, upserts the departures
         idempotently (REQ-006, REQ-007), records delay samples (REQ-016) and
         publishes only the rows that actually changed (REQ-008).
 
-        Raises:
-            StationboardUnavailable: when the upstream request fails. The caller
-                records the failure with the circuit breaker (REQ-009, REQ-010).
+        The upstream outcome is recorded with the circuit breaker exactly once
+        per poll (REQ-002, REQ-009, REQ-010): a failed or timed-out request is a
+        breaker failure, a successful request resets the failure counter.
+
+        Returns:
+            ``True`` when the stationboard was fetched and processed,
+            ``False`` when the upstream request failed.
         """
         station = self.station_config.get_station(station_id)
-        entries = await self.client.fetch_stationboard(station.upstream_id)
+
+        try:
+            entries = await self.client.fetch_stationboard(station.upstream_id)
+        except StationboardUnavailable as exc:
+            # A timeout or transport error counts as a failed attempt (REQ-002).
+            self.breaker.record_failure(station_id)
+            logger.warning(
+                "Stationboard request for station %s failed (%s)",
+                station_id,
+                exc,
+            )
+            return False
+
+        # The upstream answered: the breaker resets its failure counter and a
+        # half-open probe is closed again (REQ-010).
+        self.breaker.record_success(station_id)
+
         if isinstance(entries, dict):
             raw: dict[str, Any] = entries
         else:
@@ -167,13 +187,15 @@ class IngestService:
             len(changed),
         )
         await self._publish_changes(station_id, changed)
+        return True
 
     async def _station_loop(self, station: Station) -> None:
         """Independent poll loop for one station (REQ-011).
 
         The loop is the only place that consumes the circuit breaker, which is
         what guarantees that exactly one probe request is sent after an open
-        window (REQ-010).
+        window (REQ-010). Successes and failures are counted inside
+        :meth:`poll_station` so they are recorded exactly once per attempt.
         """
         station_id = station.id
         failures = 0
@@ -195,36 +217,38 @@ class IngestService:
                 continue
 
             try:
-                await self.poll_station(station_id)
+                succeeded = await self.poll_station(station_id)
             except asyncio.CancelledError:
                 raise
-            except StationboardUnavailable as exc:
-                self.breaker.record_failure(station_id)
-                delay = self._failure_delay(station_id, failures)
-                failures += 1
-                logger.warning(
-                    "Stationboard request for station %s failed (%s); retrying in %.1fs",
-                    station_id,
-                    exc,
-                    delay,
-                )
-                await self._sleep(delay)
-                continue
             except Exception:
                 logger.exception(
                     "Unexpected error while polling station %s", station_id
                 )
-                # Nothing was sent upstream (or the failure is not an upstream
-                # failure), so release a half-open probe instead of leaving it
-                # in flight forever.
+                # The upstream call already succeeded (or was never reached), so
+                # release a half-open probe instead of leaving it in flight
+                # forever.
                 self._release_probe(station_id)
-                await self._sleep(self.poll_interval_seconds)
+                await self._sleep(float(self.poll_interval_seconds))
                 continue
 
-            self.breaker.record_success(station_id)
+            if succeeded is False:
+                delay = self._failure_delay(station_id, failures + 1)
+                failures += 1
+                logger.warning(
+                    "Poll for station %s failed (%d consecutive failure(s)); "
+                    "retrying in %.1fs",
+                    station_id,
+                    failures,
+                    delay,
+                )
+                await self._sleep(delay)
+                continue
+
             failures = 0
             elapsed = loop.time() - started_at
-            await self._sleep(max(0.0, float(self.poll_interval_seconds) - elapsed))
+            await self._sleep(
+                max(0.0, float(self.poll_interval_seconds) - elapsed)
+            )
 
         logger.info("Stopped ingest loop for station %s", station_id)
 
@@ -368,7 +392,12 @@ class IngestService:
                 )
 
     def _failure_delay(self, station_id: str, attempt: int) -> float:
-        """Backoff for the next retry, or a short wait while the circuit is open."""
+        """Backoff for the next retry, or a short wait while the circuit is open.
+
+        Args:
+            station_id: station whose retry delay is requested.
+            attempt: 1-based number of the failed attempt (REQ-009).
+        """
         if self._breaker_is_open(station_id):
             # The circuit just opened; the loop must wait out the open window
             # and then send exactly one probe (REQ-010).
@@ -376,7 +405,7 @@ class IngestService:
         try:
             return max(0.0, float(self.breaker.next_delay(attempt)))
         except Exception:  # pragma: no cover - defensive fallback
-            capped = min(60.0, 1.0 * (2 ** min(attempt, 6)))
+            capped = min(60.0, 1.0 * (2 ** min(max(attempt - 1, 0), 6)))
             return capped
 
     def _breaker_state(self, station_id: str) -> str:

@@ -507,9 +507,9 @@
     },
     {
       "path": "ostschweiz_live/persistence/delay_stats_repository.py",
-      "status": "generated",
-      "sha256": "c40bc845d67edb3982455134306ef3ee2c0d1537ce6d5e7e227f425fcc3c35cd",
-      "updated_at": "2026-11-29T00:15:01+00:00"
+      "status": "edited",
+      "sha256": "9c8b9a6cc1b4ce2574a58f5c17727ab4598d4ccf9478bdb2ee1a8d824e8ee68b",
+      "updated_at": "2026-11-29T00:34:23+00:00"
     },
     {
       "path": "ostschweiz_live/services/stationboard_client.py",
@@ -531,15 +531,15 @@
     },
     {
       "path": "ostschweiz_live/services/redis_bus.py",
-      "status": "generated",
-      "sha256": "59babfbf631f6dbb10d164b9cbfb156894aa73e27e5cc39a412ee6f25b3c2503",
-      "updated_at": "2026-11-26T21:29:12+00:00"
+      "status": "edited",
+      "sha256": "e0c2bb4d1c53cbcaa84fc910ebfc96bfcb061414c1c4faa9eda7c2435b94a400",
+      "updated_at": "2026-11-29T00:34:44+00:00"
     },
     {
       "path": "ostschweiz_live/services/ingest_service.py",
-      "status": "generated",
-      "sha256": "09d956a850298559e16e73d8dba1cb31ad644780e67121dc564e42c4df422665",
-      "updated_at": "2026-11-26T21:33:28+00:00"
+      "status": "edited",
+      "sha256": "c04a4ff4e207eff2b02409f7679bbc38799c32957839a35d3f6624b3cbc718ef",
+      "updated_at": "2026-11-29T00:33:04+00:00"
     },
     {
       "path": "ostschweiz_live/services/board_service.py",
@@ -591,5 +591,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-29T00:15:09+00:00"
+  "updated_at": "2026-11-29T00:34:44+00:00"
 }

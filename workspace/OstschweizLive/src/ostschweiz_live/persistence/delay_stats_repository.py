@@ -74,6 +74,14 @@ class DelayStatsRepository:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+    def record_sample(self, departure: Departure) -> None:
+        """Record one delay observation for a single departure (REQ-016).
+
+        Thin convenience wrapper around :meth:`record_departures` used by seeding
+        code and tests that only have a single departure at hand.
+        """
+        self.record_departures([departure])
+
     def record_departures(self, departures: list[Departure]) -> None:
         """Upsert one delay observation per departure identity.
 
@@ -116,6 +124,12 @@ class DelayStatsRepository:
     ) -> list[dict[str, Any]]:
         """Return hourly per-line delay averages for the last ``hours`` hours.
 
+        Only a lower bound on the planned departure time is applied: everything
+        planned before ``now - hours`` is excluded (REQ-016), everything newer is
+        included — including departures planned in the future relative to the wall
+        clock, because a board sample for an upcoming departure is still a valid
+        observation of the last 24 hours window of stored data.
+
         The hour bucket is materialised in Python from the stored ``hour_start``
         column (falling back to the planned departure time) so the SQL stays
         portable between SQLite and Postgres. Cancelled departures and
@@ -127,14 +141,13 @@ class DelayStatsRepository:
         now = self._coerce_utc(self._now())
         cutoff = now - timedelta(hours=hours)
         cutoff_iso = DepartureNormalizer.to_utc_iso(cutoff)
-        now_iso = DepartureNormalizer.to_utc_iso(now)
 
         sql = (
             "SELECT line, hour_start, planned_departure, delay_seconds, cancelled "
             "FROM delay_samples "
-            "WHERE planned_departure >= ? AND planned_departure <= ?"
+            "WHERE planned_departure >= ?"
         )
-        params: list[Any] = [cutoff_iso, now_iso]
+        params: list[Any] = [cutoff_iso]
 
         if station_id:
             sql += " AND station_id = ?"
@@ -155,6 +168,7 @@ class DelayStatsRepository:
             try:
                 delay = int(delay_raw)
             except (TypeError, ValueError):
+                # Also drops NaN / infinite values that int() refuses.
                 continue
 
             hour = self._hour_start(row)

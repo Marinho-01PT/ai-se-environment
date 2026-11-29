@@ -28,7 +28,10 @@ class RedisBus:
 
     When ``redis_url`` is empty the bus operates in an in-process mode.  This
     keeps unit and integration tests working without a Redis server while
-    preserving the same JSON payload shape as the Redis-backed mode.
+    preserving the same JSON payload shape as the Redis-backed mode.  In local
+    mode the logical per-station subscription is still tracked (so that
+    ``active_subscriptions`` reflects the connected stations, REQ-020 /
+    NFR-001) but delivery is performed directly by :meth:`publish_change`.
     """
 
     CHANNEL_PREFIX = "station:"
@@ -53,7 +56,7 @@ class RedisBus:
 
     @property
     def active_subscriptions(self) -> int:
-        """Number of active per-station listener tasks (NFR-001)."""
+        """Number of active per-station logical subscriptions (NFR-001)."""
         return len(self.subscriptions)
 
     @staticmethod
@@ -109,21 +112,25 @@ class RedisBus:
         """Subscribe to a station channel with exactly one listener (NFR-001).
 
         The first subscription for a station starts one background listener
-        task.  Additional calls only register another handler for the same
-        station and do not create another Redis subscription.
+        task; additional calls only register another handler for the same
+        station and never create a second subscription.  Exactly one
+        subscription per station is kept while at least one client is
+        connected (REQ-018), in both Redis-backed and in-process mode.
         """
         async with self._subscriptions_lock:
             self._handlers.setdefault(station_id, []).append(handler)
-
-            if self.is_local:
-                return
 
             existing = self.subscriptions.get(station_id)
             if existing is not None and not existing.done():
                 return
 
+            listener = (
+                self._listen_local(station_id)
+                if self.is_local
+                else self._listen(station_id)
+            )
             task = asyncio.create_task(
-                self._listen(station_id),
+                listener,
                 name=f"redis-bus:{station_id}",
             )
             self.subscriptions[station_id] = task
@@ -172,8 +179,23 @@ class RedisBus:
                 with contextlib.suppress(Exception):
                     await close()
 
+    async def _listen_local(self, station_id: str) -> None:
+        """Keep a logical subscription alive in in-process mode.
+
+        No messages are read here: in local mode :meth:`publish_change`
+        already dispatches straight to the registered handlers, so doing any
+        delivery here would duplicate every message.  The task exists purely
+        so that exactly one subscription per station is tracked while clients
+        are connected (REQ-018, REQ-020, NFR-001) and so that
+        ``unsubscribe_station``/``close`` can cancel it.
+        """
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            raise
+
     async def _listen(self, station_id: str) -> None:
-        """Background listener for one station channel.
+        """Background listener for one station channel (Redis-backed mode).
 
         Exactly one task per station is created by :meth:`subscribe_station`.
         The loop reconnects with capped backoff if Redis temporarily drops the

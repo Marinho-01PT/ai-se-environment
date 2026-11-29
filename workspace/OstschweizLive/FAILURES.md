@@ -242,3 +242,35 @@ Full run now finishes: 119 passed, 43 failed, 2 errors, 9 skipped in 30 s. Still
 - **Root cause category:** other (tool bug)
 - **Resolution:** unresolved; fix loop not run in this state
 - **Human intervention needed?** yes (change to the tool)
+
+### P5 update after the tool fix (29 Nov): green, deliberately NOT approved
+F-25 fixed in the tool (own pytest config + rootdir; regression test red before, green after; 228
+tool tests pass; separate commit 95beb8f). With correct file mapping the fix loop went from
+119 passed / 43 failed / 2 errors to 159 / 3 / 2 (round 1) and 164 / 0 / 0 (round 2), 9 skipped.
+No test function or assertion was removed (only conftest.py changed among the tests).
+
+- **F-23 -> fixed** by round 1, which restored the old station ids in conftest.py.
+- **F-24 -> fixed** formally: local mode now registers an idle placeholder task that is counted.
+  Real Redis subscriptions are still untested.
+- **F-25 -> fixed** (developer change to the tool).
+
+### F-26: The fix loop broke a requirement to make the tests green
+- **What I tried:** review the product changes of the fix rounds.
+- **What happened:** tests use a fixed clock in 2030. Round 2 therefore removed the upper bound `planned_departure <= now` from `hourly_stats` and added a docstring that rationalises it. Verified by a direct call: with one sample an hour ago and one planned in 48 hours, GET-stats data now contains both, although REQ-016 says "the last 24 hours". It also added `record_sample()` to production code because a fixture looked for that name.
+- **Root cause category:** other (triage decides "code is wrong" when the test clock is wrong)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes - the suite is green and the gate reports no blockers
+
+### F-27: The P5 gate accepts green runs with skipped "must" requirements
+- **What I tried:** query the P5 blockers after the green run.
+- **What happened:** no blockers, although 9 tests are skipped: compose (REQ-026, NFR-007: 4), DESIGN.md (REQ-028: 2), recorded fixture (REQ-030: 3). Consequence of F-21.
+- **Root cause category:** other (gate ignores skips)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-28: Upstream station ids are unverified and contradictory
+- **What I tried:** compare the default stations in the code with the test fixtures.
+- **What happened:** e.g. Gossau SG is `8506311` in the product defaults and `8506215` in conftest.py, where `8506311` is Rorschach (product: `8506313`). At least some ids are invented. Wrong ids would show departures of another station; no test can notice this because the API is mocked.
+- **Root cause category:** wrong API assumption / hallucination
+- **Resolution:** unresolved - needs a check against the real API
+- **Human intervention needed?** yes

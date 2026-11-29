@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="OstschweizLive – live departure board with delays for stations around St. Gallen.">
+  <title>OstschweizLive – Live Departure Board</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Critical rule so that the elements toggled with the `hidden` attribute stay hidden
+       regardless of the display rules declared in styles.css. -->
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <!--
+    DOM contract for app.js (window.FrontendApp, loaded last as a classic script).
+    The script looks elements up ONLY by these ids:
+
+      #station-picker      <select>  station picker, options loaded from GET /stations (REQ-021)
+      #board-station-name  display name of the currently selected station (REQ-021)
+      #board-last-success  ISO timestamp of the last successful poll (REQ-012, REQ-014)
+      #stale-indicator     "data stale" banner, shown/hidden by app.js (REQ-023, REQ-025)
+      #departure-list      <tbody> the departure rows are rendered into (REQ-022)
+      #board-empty         fallback text when the board has no upcoming rows
+      #delay-chart         bar container filled from GET /stats/delays (REQ-024)
+      #chart-empty         "No delay data yet" text when the statistics are empty (REQ-024)
+      #connection-status   WebSocket connection state text (REQ-025)
+
+    No user data is stored: the page sets no cookies, keeps no identifiers and only talks
+    HTTP/JSON and WebSocket to the API service (NFR-008).
+  -->
+  <header class="app-header">
+    <h1 class="app-title">OstschweizLive</h1>
+    <p class="app-tagline">Live departures and delays around St.&nbsp;Gallen</p>
+  </header>
+
+  <main class="app-main">
+    <section class="picker-panel" aria-label="Station selection">
+      <label class="picker-label" for="station-picker">Station</label>
+      <select id="station-picker" class="station-picker" name="station" aria-label="Select a station">
+        <!-- Options are created by app.js from GET /stations (REQ-021, REQ-027). -->
+      </select>
+    </section>
+
+    <section class="board-panel" aria-labelledby="board-title">
+      <div id="stale-indicator" class="stale-indicator" role="status" aria-live="polite" hidden>data stale</div>
+
+      <div class="board-header">
+        <h2 id="board-title" class="board-title">Departures</h2>
+        <span id="board-station-name" class="board-station-name"></span>
+        <span id="board-last-success" class="board-last-success"></span>
+      </div>
+
+      <table id="departure-board" class="departure-board">
+        <thead>
+          <tr>
+            <th scope="col">Line</th>
+            <th scope="col">Destination</th>
+            <th scope="col">Planned</th>
+            <th scope="col">Expected</th>
+            <th scope="col">Delay</th>
+          </tr>
+        </thead>
+        <tbody id="departure-list" aria-live="polite" aria-atomic="false">
+          <!-- Rows are rendered by app.js from GET /stations/{id}/departures
+               and updated in place from the WebSocket messages (REQ-022). -->
+        </tbody>
+      </table>
+      <p id="board-empty" class="board-empty" hidden>No upcoming departures.</p>
+    </section>
+
+    <section class="chart-panel" aria-labelledby="chart-title">
+      <h2 id="chart-title" class="chart-title">Average delay per hour (last 24 hours)</h2>
+      <div id="delay-chart" class="delay-chart" role="img" aria-label="Average delay per hour for the selected station">
+        <!-- Bars are rendered by app.js from GET /stats/delays (REQ-024). -->
+      </div>
+      <p id="chart-empty" class="chart-empty" hidden>No delay data yet</p>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="connection-status" class="connection-status" role="status" aria-live="polite">connecting…</span>
+  </footer>
+
+  <noscript>
+    <p class="noscript-notice">OstschweizLive needs JavaScript enabled to display the live departure board.</p>
+  </noscript>
+
+  <script src="app.js"></script>
+</body>
+</html>

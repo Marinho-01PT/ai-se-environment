@@ -1,0 +1,45 @@
+flowchart LR
+  Rider["Actor: Transit Rider"]
+  Frontend["Actor: Frontend Client"]
+  Ingest["Actor: Ingest Service"]
+  Api["Actor: API Service"]
+  Operator["Actor: Operator"]
+  subgraph System["OstschweizLive System"]
+    UC01(["UC-01 Poll configured stations"])
+    UC02(["UC-02 Normalize and store departures"])
+    UC03(["UC-03 Publish live departure changes"])
+    UC04(["UC-04 Serve station list and departure board"])
+    UC05(["UC-05 Stream live WebSocket updates"])
+    UC06(["UC-06 Compute delay statistics"])
+    UC07(["UC-07 View live departure board"])
+    UC08(["UC-08 Show delay chart"])
+    UC09(["UC-09 Configure and run the stack"])
+    UC10(["UC-10 Verify with automated tests"])
+    UC11(["UC-11 Report service health"])
+    UC12(["UC-12 Retain and aggregate delay data"])
+  end
+  Ingest --> UC01
+  Ingest --> UC02
+  Ingest --> UC03
+  Ingest --> UC11
+  Ingest --> UC12
+  Frontend --> UC04
+  Frontend --> UC05
+  Frontend --> UC06
+  Frontend --> UC07
+  Frontend --> UC08
+  Api --> UC04
+  Api --> UC05
+  Api --> UC06
+  Api --> UC11
+  Rider --> UC07
+  Rider --> UC08
+  Operator --> UC09
+  Operator --> UC10
+  Operator --> UC11
+  Operator --> UC12
+  UC01 -.->|"include"| UC02
+  UC02 -.->|"include"| UC03
+  UC05 -.->|"include"| UC04
+  UC07 -.->|"include"| UC05
+  UC08 -.->|"include"| UC06

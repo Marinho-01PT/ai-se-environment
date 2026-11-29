@@ -1,0 +1,16 @@
+# Rendered by the AI-SE environment (P6). Start with:
+#   docker compose -f deploy/docker-compose.yml up --build
+name: ostschweizlive
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: ostschweizlive:latest
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql://ostschweiz_live@postgres:5432/ostschweiz_live"
+      REDIS_URL: "redis://redis:6379/0"
+      STATION_CONFIG_PATH: "/config/stations.json"
+    restart: unless-stopped

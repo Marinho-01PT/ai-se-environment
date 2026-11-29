@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "project": "OstschweizLive",
+  "revision": 3,
+  "updated_at": "2026-11-26T21:12:26+00:00",
+  "source": "agent",
+  "requirements_revision": 1,
+  "summary": "OstschweizLive stays a docker-compose, layered service architecture: IngestService polls each configured station through StationboardClient under a per-station BackoffCircuitBreaker, normalizes into nullable-time Departure records, upserts them idempotently into Postgres with a natural-key UNIQUE constraint, records delay samples and publishes only genuinely changed rows via RedisBus. IngestService also owns retention_interval_seconds and schedules a RetentionJob asyncio task, so no extra container is needed. DepartureBoardService serves the read model (board, staleness, statistics) and WebSocketHub keeps exactly one Redis subscription per station, sending a REST-built snapshot on connect and fanning out live updates over the stored WebSocket connections. HealthService now depends on a thin DependencyProbe (Postgres pool plus Redis client) so /health on both containers is decoupled from the query repositories; Postgres remains the durable last-known-state store, Redis is transient fan-out, and FrontendApp is the browser-side SPA that only speaks HTTP/JSON and WebSocket to the API container.",
+  "use_cases": [
+    {
+      "id": "UC-01",
+      "name": "Poll configured stations",
+      "actors": [
+        "Ingest Service"
+      ],
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "NFR-005"
+      ]
+    },
+    {
+      "id": "UC-02",
+      "name": "Normalize and store departures",
+      "actors": [
+        "Ingest Service"
+      ],
+      "req_ids": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-007"
+      ]
+    },
+    {
+      "id": "UC-03",
+      "name": "Publish live departure changes",
+      "actors": [
+        "Ingest Service"
+      ],
+      "req_ids": [
+        "REQ-008",
+        "NFR-003"
+      ]
+    },
+    {
+      "id": "UC-04",
+      "name": "Serve station list and departure board",
+      "actors": [
+        "API Service",
+        "Frontend Client",
+        "Transit Rider"
+      ],
+      "req_ids": [
+        "REQ-012",
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "NFR-002",
+        "NFR-004",
+        "NFR-008"
+      ]
+    },
+    {
+      "id": "UC-05",
+      "name": "Stream live WebSocket updates",
+      "actors": [
+        "API Service",
+        "Frontend Client",
+        "Transit Rider"
+      ],
+      "req_ids": [
+        "REQ-017",
+        "REQ-018",
+        "REQ-019",
+        "REQ-020",
+        "NFR-001"
+      ]
+    },
+    {
+      "id": "UC-06",
+      "name": "Compute delay statistics",
+      "actors": [
+        "API Service",
+        "Frontend Client"
+      ],
+      "req_ids": [
+        "REQ-016"
+      ]
+    },
+    {
+      "id": "UC-07",
+      "name": "View live departure board",
+      "actors": [
+        "Transit Rider",
+        "Frontend Client"
+      ],
+      "req_ids": [
+        "REQ-021",
+        "REQ-022",
+        "REQ-023",
+        "REQ-025",
+        "NFR-008"
+      ]
+    },
+    {
+      "id": "UC-08",
+      "name": "Show delay chart",
+      "actors": [
+        "Transit Rider",
+        "Frontend Client"
+      ],
+      "req_ids": [
+        "REQ-024"
+      ]
+    },
+    {
+      "id": "UC-09",
+      "name": "Configure and run the stack",
+      "actors": [
+        "Operator"
+      ],
+      "req_ids": [
+        "REQ-026",
+        "REQ-027",
+        "REQ-028",
+        "NFR-007"
+      ]
+    },
+    {
+      "id": "UC-10",
+      "name": "Verify with automated tests",
+      "actors": [
+        "Operator"
+      ],
+      "req_ids": [
+        "REQ-029",
+        "REQ-030",
+        "REQ-031",
+        "REQ-032",
+        "NFR-006"
+      ]
+    },
+    {
+      "id": "UC-11",
+      "name": "Report service health",
+      "actors": [
+        "Operator",
+        "API Service",
+        "Ingest Service"
+      ],
+      "req_ids": [
+        "REQ-033"
+      ]
+    },
+    {
+      "id": "UC-12",
+      "name": "Retain and aggregate delay data",
+      "actors": [
+        "Operator",
+        "Ingest Service"
+      ],
+      "req_ids": [
+        "NFR-009"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "name": "Station",
+      "responsibility": "Represents a configured station with its internal id, display name and upstream station id.",
+      "req_ids": [
+        "REQ-013",
+        "REQ-014",
+        "REQ-027"
+      ]
+    },
+    {
+      "name": "StationConfig",
+      "responsibility": "Loads and validates the mounted station configuration file and provides station lookups.",
+      "req_ids": [
+        "REQ-013",
+        "REQ-015",
+        "REQ-019",
+        "REQ-027"
+      ]
+    },
+    {
+      "name": "Departure",
+      "responsibility": "Holds one normalized departure with timezone-aware UTC times, optional expected time and delay, real-time flag and cancellation state, plus its deduplication identity key.",
+      "req_ids": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-014"
+      ]
+    },
+    {
+      "name": "DepartureNormalizer",
+      "responsibility": "Converts raw upstream data into UTC-normalized departures, computes optional delay and has_real_time, and provides to_utc_iso as the single timestamp serializer.",
+      "req_ids": [
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-029"
+      ]
+    },
+    {
+      "name": "StationboardClient",
+      "responsibility": "Calls the external stationboard HTTP API with a 10 second timeout and raises StationboardUnavailable on failures.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-009",
+        "REQ-030",
+        "REQ-032"
+      ]
+    },
+    {
+      "name": "StationboardUnavailable",
+      "responsibility": "Exception raised when an upstream stationboard request returns a non-2xx response, times out or fails at transport level.",
+      "req_ids": [
+        "REQ-002",
+        "REQ-009",
+        "REQ-010",
+        "REQ-032"
+      ]
+    },
+    {
+      "name": "BackoffCircuitBreaker",
+      "responsibility": "Applies per-station exponential backoff with jitter and maintains explicit closed, open and half-open breaker state with exactly one probe request.",
+      "req_ids": [
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "REQ-032",
+        "NFR-005"
+      ]
+    },
+    {
+      "name": "IngestService",
+      "responsibility": "Orchestrates the 30 second poll cycle per station, isolates station failures, publishes the changed rows returned by the upsert and schedules RetentionJob every retention_interval_seconds as an asyncio task.",
+      "req_ids": [
+        "REQ-001",
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-010",
+        "REQ-011",
+        "NFR-003",
+        "NFR-009"
+      ]
+    },
+    {
+      "name": "DepartureRepository",
+      "responsibility": "Upserts deduplicated departures into Postgres using a UNIQUE constraint on station_id, line, destination and planned_departure with INSERT ON CONFLICT DO UPDATE, backed by an index on station_id and planned_departure, and serves upcoming boards via WHERE station_id = id AND planned_departure >= now() ORDER BY planned_departure ASC LIMIT limit.",
+      "req_ids": [
+        "REQ-006",
+        "REQ-007",
+        "REQ-012",
+        "REQ-014",
+        "NFR-002",
+        "NFR-009"
+      ]
+    },
+    {
+      "name": "DelayStatsRepository",
+      "responsibility": "Records delay samples during ingest and returns hourly per-line delay aggregates for the last 24 hours while excluding cancelled and no-delay samples.",
+      "req_ids": [
+        "REQ-005",
+        "REQ-016",
+        "NFR-009"
+      ]
+    },
+    {
+      "name": "RedisBus",
+      "responsibility": "Publishes changed departures serialized with to_utc_iso and manages one background listener per station channel through a subscription registry and handler callback.",
+      "req_ids": [
+        "REQ-008",
+        "REQ-018",
+        "REQ-020",
+        "NFR-001"
+      ]
+    },
+    {
+      "name": "DepartureBoardService",
+      "responsibility": "Implements the REST read model for stations, departure boards, staleness flags and delay statistics using to_utc_iso for emitted timestamps.",
+      "req_ids": [
+        "REQ-012",
+        "REQ-013",
+        "REQ-014",
+        "REQ-015",
+        "REQ-016",
+        "NFR-002",
+        "NFR-004"
+      ]
+    },
+    {
+      "name": "WebSocketHub",
+      "responsibility": "Holds the live WebSocket connections per client id, keeps one Redis subscription per station via client counts and refcounts, sends the REST-built snapshot on connect and fans out live updates to the matching connections.",
+      "req_ids": [
+        "REQ-017",
+        "REQ-018",
+        "REQ-019",
+        "REQ-020",
+        "NFR-001"
+      ]
+    },
+    {
+      "name": "HealthService",
+      "responsibility": "Builds the health payload for both containers from the dependency probe, returning postgres and redis reachability plus an ok or degraded status.",
+      "req_ids": [
+        "REQ-033"
+      ]
+    },
+    {
+      "name": "DependencyProbe",
+      "responsibility": "Thin holder of the Postgres pool and Redis client that answers ping_postgres and ping_redis without touching the query repositories.",
+      "req_ids": [
+        "REQ-033",
+        "NFR-004"
+      ]
+    },
+    {
+      "name": "RetentionJob",
+      "responsibility": "Deletes departure rows older than the configurable 7 day cutoff and hourly aggregates older than the configurable 90 day cutoff.",
+      "req_ids": [
+        "NFR-009"
+      ]
+    },
+    {
+      "name": "FrontendApp",
+      "responsibility": "Runs the browser-side single-page rider UI with station picker, live board, stale indicator, delay chart and WebSocket reconnection.",
+      "req_ids": [
+        "REQ-021",
+        "REQ-022",
+        "REQ-023",
+        "REQ-024",
+        "REQ-025",
+        "NFR-008"
+      ]
+    }
+  ],
+  "edited": [
+    "class",
+    "sequence",
+    "deployment"
+  ]
+}

@@ -49,6 +49,19 @@ def test_collection_error_counts_as_error(tmp_path):
     assert run.errors >= 1 and not run.green
 
 
+def test_run_ignores_the_pytest_config_of_a_parent_folder(tmp_path):
+    """Projects live below the tool's own pytest.ini; test paths must stay relative to the project."""
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths = tests\npythonpath = .\n")
+    (tmp_path / "tool_module.py").write_text("")
+    project = make_project(tmp_path / "workspace" / "My-App",
+                           "import pytest\n\ndef test_bad():\n    assert False\n"
+                           "\ndef test_isolated():\n    with pytest.raises(ImportError):\n"
+                           "        import tool_module\n")
+    run = runner.run_pytest(project, sys.executable)
+    assert [c.file for c in run.cases] == ["tests/test_calc.py"] * 2
+    assert [c.nodeid for c in run.failures()] == ["tests/test_calc.py::test_bad"]
+
+
 def test_timeout_is_reported(tmp_path):
     project = make_project(tmp_path, "import time\n\ndef test_slow():\n    time.sleep(30)\n")
     run = runner.run_pytest(project, sys.executable, timeout=3)

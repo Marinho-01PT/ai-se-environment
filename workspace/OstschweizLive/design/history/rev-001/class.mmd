@@ -1,0 +1,122 @@
+classDiagram
+  class Station {
+    +str id
+    +str name
+    +str upstream_id
+  }
+  class StationConfig {
+    +str path
+    +load() list~Station~
+    +get_station(station_id: str) Station
+    +list_stations() list~Station~
+  }
+  class Departure {
+    +str departure_id
+    +str station_id
+    +str line
+    +str destination
+    +datetime planned_departure
+    +datetime expected_departure
+    +int delay_seconds
+    +bool has_real_time
+    +bool cancelled
+    +datetime last_success_at
+    +identity_key() str
+  }
+  class DepartureNormalizer {
+    +normalize(raw: dict, station: Station) list~Departure~
+    +compute_delay(planned: datetime, prognosis: datetime) int
+    +to_utc_iso(value: datetime) str
+  }
+  class StationboardClient {
+    +int timeout_seconds
+    +fetch_stationboard(upstream_id: str) list~dict~
+  }
+  class BackoffCircuitBreaker {
+    +int failure_threshold
+    +int open_seconds
+    +allow_request(station_id: str) bool
+    +record_success(station_id: str) None
+    +record_failure(station_id: str) None
+    +next_delay(attempt: int) float
+  }
+  class IngestService {
+    +int poll_interval_seconds
+    +run() None
+    +poll_station(station_id: str) None
+    +health() dict
+  }
+  class DepartureRepository {
+    +upsert_departures(departures: list~Departure~) list~Departure~
+    +find_upcoming(station_id: str, limit: int) list~Departure~
+    +last_success_at(station_id: str) datetime
+    +purge_before(cutoff: datetime) int
+  }
+  class DelayStatsRepository {
+    +hourly_stats(station_id: str, hours: int) list~dict~
+    +record_departures(departures: list~Departure~) None
+    +purge_before(cutoff: datetime) int
+  }
+  class RedisBus {
+    +publish_change(station_id: str, payload: dict) None
+    +subscribe_station(station_id: str) None
+    +unsubscribe_station(station_id: str) None
+  }
+  class DepartureBoardService {
+    +list_stations() list~Station~
+    +station_exists(station_id: str) bool
+    +get_departures(station_id: str) dict
+    +get_delay_stats(station_id: str, hours: int) list~dict~
+    +is_stale(last_success_at: datetime) bool
+  }
+  class WebSocketHub {
+    +connect(client_id: str, station_id: str) None
+    +disconnect(client_id: str, station_id: str) None
+    +send_snapshot(client_id: str, board: dict) None
+    +broadcast_update(station_id: str, message: dict) None
+    +on_redis_message(station_id: str, message: dict) None
+  }
+  class HealthService {
+    +check() dict
+    +check_postgres() bool
+    +check_redis() bool
+  }
+  class RetentionJob {
+    +run() None
+    +purge_departures() int
+    +purge_aggregates() int
+  }
+  class FrontendApp {
+    +load_stations() None
+    +select_station(station_id: str) None
+    +render_board(board: dict) None
+    +render_chart(stats: list~dict~) None
+    +connect_websocket(station_id: str) None
+    +on_ws_message(message: dict) None
+    +on_ws_close(code: int) None
+    +update_stale_indicator() None
+    +reconnect() None
+  }
+  StationConfig "1" --> "0..*" Station : provides
+  IngestService --> StationConfig : reads
+  IngestService --> StationboardClient : uses
+  IngestService --> DepartureNormalizer : uses
+  IngestService --> BackoffCircuitBreaker : uses
+  IngestService --> DepartureRepository : stores
+  IngestService --> RedisBus : publishes
+  DepartureNormalizer --> Departure : creates
+  DepartureRepository --> Departure : persists
+  DelayStatsRepository --> Departure : aggregates
+  DepartureBoardService --> StationConfig : validates
+  DepartureBoardService --> Station : returns
+  DepartureBoardService --> DepartureRepository : queries
+  DepartureBoardService --> DelayStatsRepository : queries
+  WebSocketHub --> DepartureBoardService : snapshots
+  WebSocketHub --> RedisBus : subscribes
+  WebSocketHub --> FrontendApp : sends
+  FrontendApp --> DepartureBoardService : REST calls
+  FrontendApp --> WebSocketHub : WebSocket
+  HealthService --> DepartureRepository : checks
+  HealthService --> RedisBus : checks
+  RetentionJob --> DepartureRepository : purges
+  RetentionJob --> DelayStatsRepository : purges

@@ -1,0 +1,54 @@
+# WRITTEN BY HAND - not produced by the AI-SE environment (see FAILURES.md F-30/F-31).
+# Uses the Dockerfile rendered in P6. Local testing only: Postgres has no password and is
+# reachable only inside the "backend" network.
+#   docker compose -f manual-stack/docker-compose.yml up --build -d
+name: ostschweizlive-manual
+x-app: &app
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  environment:
+    DATABASE_URL: "postgresql://ostschweiz@postgres:5432/ostschweiz"
+    REDIS_URL: "redis://redis:6379/0"
+    STATION_CONFIG_PATH: "/config/stations.json"
+  volumes:
+    - ./stations.json:/config/stations.json:ro
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ostschweiz
+      POSTGRES_DB: ostschweiz
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ostschweiz"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  ingest:
+    <<: *app
+    command: ["python", "-m", "ostschweiz_live", "ingest", "--host", "0.0.0.0", "--port", "8001"]
+    networks: [backend, egress]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 10s
+      retries: 5
+  api:
+    <<: *app
+    command: ["python", "-m", "ostschweiz_live", "api", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [backend, edge]
+networks:
+  backend: { internal: true }
+  egress: {}
+  edge: {}

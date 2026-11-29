@@ -177,3 +177,37 @@ was the first plan._
 - **Root cause category:** other (tool bug in the replan cleanup)
 - **Resolution:** unresolved (harmless: P5 runs `pytest tests` from the project root).
 - **Human intervention needed?** no
+
+## P5 Testing (red, not approved)
+
+13 planned files generated (20 min), environment set up (63 s). The full run never finishes
+(300 s timeout). Diagnostic run per test file before the fix round (outside the tool, three
+files incomplete because they hang): 98 passed, 54 failed, 7 errors, 9 skipped.
+
+### F-19: No departure could ever be stored although P4's static check was green
+- **What I tried:** run the generated tests.
+- **What happened:** `departures.updated_at` is `NOT NULL` in `database.py`, but `departure_repository.py` never sets it; every insert fails. The repository catches the exception and only logs it, so the caller sees "0 changed". Same pattern: `delay_samples.hour_start` is `NOT NULL`, `delay_stats_repository.py` never sets it.
+- **Root cause category:** missing context (inferred: P4 passes only interfaces of dependencies, so the SQL schema is not visible when the repositories are generated)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-20: WebSocket endpoint never accepts known stations; the suite hangs
+- **What I tried:** find the hang with per-file runs and `faulthandler`.
+- **What happened:** three WebSocket tests wait forever in `websocket_connect`. A search shows `accept()` only on the rejection/error paths and no caller of `send_snapshot()`. The router's comments say the hub accepts and sends the snapshot; `WebSocketHub.connect` does neither.
+- **Root cause category:** async/real-time complexity (+ missing context between two files)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-21: Missing deliverables are skipped instead of failing
+- **What I tried:** inspect `test_delivery_requirements_acceptance.py`.
+- **What happened:** the tests for DESIGN.md (REQ-028), compose (REQ-026), recorded fixture (REQ-030) call `pytest.skip()` when the artefact is missing, so unmet "must" requirements would not make the suite red. The artefact search also walks up all parent folders, beyond the project.
+- **Root cause category:** other (generated tests hide gaps; the tool checks only that REQ ids are referenced)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-22: The fix loop loses the test results on a timeout
+- **What I tried:** one unaided automatic fix round (544 s).
+- **What happened:** a killed run leaves no JUnit file, so triage got one "(collection)" failure and only `conftest.py`. It changed only `conftest.py`: the `exit_stack` fixture bug, UTC offsets, zero delays, station ids. The diagnosis "unknown station ids cause the timeout" is not the cause found in F-20. Result: timed out -> timed out; F-19 and F-20 untouched. Before the run the developer expected the round to be useless; that was too pessimistic, some conftest fixes are valid. Some test files still use the old station ids.
+- **Root cause category:** tooling/environment limit (no per-test timeout, no partial results)
+- **Resolution:** unresolved; the remaining two rounds were not run because they would get the same input
+- **Human intervention needed?** yes

@@ -299,9 +299,9 @@
   "files": [
     {
       "path": "tests/conftest.py",
-      "status": "generated",
-      "sha256": "346f7083e1a5fba6adf74b47931dc6c5bacbf7afed3cf1aa1c467dc55187156e",
-      "updated_at": "2026-11-28T23:34:26+00:00"
+      "status": "fixed",
+      "sha256": "41da6ae7a5dd2e32e9c78004144721a9a9b8bffa9db699ba737dffc0a42fc3ec",
+      "updated_at": "2026-11-29T00:07:46+00:00"
     },
     {
       "path": "tests/test_stations_api.py",
@@ -377,20 +377,42 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-28T23:58:55+00:00",
+    "at": "2026-11-29T00:12:46+00:00",
     "passed": 0,
     "failed": 0,
     "errors": 0,
     "skipped": 0,
-    "duration": 300.14,
+    "duration": 300.03,
     "exit_code": null,
     "timed_out": true,
-    "fingerprint": "c03997f67ab15dd1fd88488f72dcf43ac7d731aa48c0c8c5c37bd0ae3ecf2f15",
-    "output": "FFF..EF...F...ssssss.ss\n[timed out after 300 s]",
+    "fingerprint": "854aeba079f658d67baf4923b6ba09e90e72ddc9426b685c6a55e45d7c5413d2",
+    "output": "FFF..F...F.F.ssssss.ssF...FFFFFFFFF........F.FFFFFF.FF.....FFs.......... [ 41%]\n.........FFF...FFFFFFFFFF....FFF......FFFFFFFFFFF.EEF....FFFFFFFFF...... [ 83%]\n...FF....F....FF.FFF..FF\n[timed out after 300 s]",
     "cases": [],
-    "label": "manual"
+    "label": "fix round 1"
   },
-  "history": [],
-  "fix_rounds": [],
-  "updated_at": "2026-11-28T23:58:55+00:00"
+  "history": [
+    {
+      "at": "2026-11-28T23:58:55+00:00",
+      "label": "manual",
+      "summary": "timed out"
+    }
+  ],
+  "fix_rounds": [
+    {
+      "round": 1,
+      "at": "2026-11-29T00:12:46+00:00",
+      "analysis": "The suite is not failing because of missing modules; it is failing because tests/conftest.py supplies station fixtures that do not match the station ids required throughout REQ-002, REQ-007, REQ-008, REQ-010 through REQ-012, REQ-014, REQ-017, REQ-021, REQ-031 and REQ-032. The default fixture uses 'st-gallen', 'wil-sg' and 'gossau-sg', so tests requesting 'gss' or 'wittenbach' hit the unknown-station path and WebSocket tests can wait until the 300 s timeout. Two further fixture bugs undermine required coverage: StationboardBuilder converts CET/CEST datetimes to UTC before serializing the raw upstream payload, so REQ-003 offset/DST handling is not exercised, and departure_factory treats delay_seconds=0 as absent real-time data, breaking REQ-008's 0-to-180 s delay change case. The ingest_client fixture also calls TestClient.__exit__ without ever entering the context.",
+      "fixes": [
+        {
+          "path": "tests/conftest.py",
+          "target": "test",
+          "reason": "The conftest fixtures violate the station ids required by REQ-021 and used by REQ-002/007/008/010/011/012/014/017/031/032. They also fail to model REQ-003's non-UTC upstream offsets and REQ-008's initial delay_seconds=0 real-time departure, and ingest_client tears down a TestClient that was never entered.",
+          "instructions": "In tests/conftest.py: (1) Replace DEFAULT_STATION_ENTRIES with exactly these five entries: {'id':'gss','name':'St. Gallen','upstream_id':'8506302'}, {'id':'stfiden','name':'St. Fiden','upstream_id':'8506303'}, {'id':'wittenbach','name':'Wittenbach','upstream_id':'8506304'}, {'id':'gossau','name':'Gossau SG','upstream_id':'8506215'}, {'id':'rorschach','name':'Rorschach','upstream_id':'8506311'}. (2) Change GOSSAU_ENTRY id from 'gossau-sg' to 'gossau' and keep name 'Gossau SG'. Ensure six_station_config contains six unique station ids; do not append a duplicate 'gossau' entry. (3) In departure_factory, replace 'if expected_dt is None and delay_seconds:' with 'if expected_dt is None and delay_seconds is not None:' so delay_seconds=0 produces expected_departure == planned_departure and has_real_time == True. (4) In StationboardBuilder.entry, preserve the original planned/prognosis datetime offset when writing stop['departure'] and stop['prognosis']['departure'] with to_api_timestamp(); use as_utc only for computing the delay. This makes CET/CEST and fall-back cases actually test REQ-003. (5) In ingest_client, replace the final 'test_client.__exit__(None, None, None)' with 'test_client.close()' because the context manager was deliberately never entered."
+        }
+      ],
+      "before": "timed out",
+      "after": "timed out"
+    }
+  ],
+  "updated_at": "2026-11-29T00:12:46+00:00"
 }

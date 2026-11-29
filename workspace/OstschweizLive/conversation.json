@@ -226,6 +226,16 @@
         "errors": 0
       },
       "ts": "2026-11-28T23:58:55+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "fix",
+      "text": "Fix round 1: The suite is not failing because of missing modules; it is failing because tests/conftest.py supplies station fixtures that do not match the station ids required throughout REQ-002, REQ-007, REQ-008, REQ-010 through REQ-012, REQ-014, REQ-017, REQ-021, REQ-031 and REQ-032. The default fixture uses 'st-gallen', 'wil-sg' and 'gossau-sg', so tests requesting 'gss' or 'wittenbach' hit the unknown-station path and WebSocket tests can wait until the 300 s timeout. Two further fixture bugs undermine required coverage: StationboardBuilder converts CET/CEST datetimes to UTC before serializing the raw upstream payload, so REQ-003 offset/DST handling is not exercised, and departure_factory treats delay_seconds=0 as absent real-time data, breaking REQ-008's 0-to-180 s delay change case. The ingest_client fixture also calls TestClient.__exit__ without ever entering the context. Changed `tests/conftest.py` (test). Tests: timed out \u2192 timed out.",
+      "phase": "P5",
+      "payload": {
+        "round": 1
+      },
+      "ts": "2026-11-29T00:12:46+00:00"
     }
   ]
 }

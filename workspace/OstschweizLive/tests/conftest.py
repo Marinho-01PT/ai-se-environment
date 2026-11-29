@@ -53,20 +53,29 @@ STALE_AFTER_SECONDS = 90
 
 RECORDED_FIXTURE_NAME = "stgallen_2025-03-04.json"
 
-#: The five default stations around St. Gallen (REQ-013 / REQ-027).
+#: The five default stations around St. Gallen (REQ-013 / REQ-027 / REQ-021).
 DEFAULT_STATION_ENTRIES: tuple[dict[str, str], ...] = (
-    {"id": "st-gallen", "name": "St. Gallen", "upstream_id": "8506302"},
-    {"id": "wil-sg", "name": "Wil SG", "upstream_id": "8506200"},
+    {"id": "gss", "name": "St. Gallen", "upstream_id": "8506302"},
+    {"id": "stfiden", "name": "St. Fiden", "upstream_id": "8506303"},
+    {"id": "wittenbach", "name": "Wittenbach", "upstream_id": "8506304"},
+    {"id": "gossau", "name": "Gossau SG", "upstream_id": "8506215"},
     {"id": "rorschach", "name": "Rorschach", "upstream_id": "8506311"},
-    {"id": "buchs-sg", "name": "Buchs SG", "upstream_id": "8506321"},
-    {"id": "heerbrugg", "name": "Heerbrugg", "upstream_id": "8506324"},
 )
 
-#: Station that REQ-027 adds to the configuration file to reach six stations.
+#: The Gossau SG entry (already part of the default five) exposed as a
+#: constant so tests can refer to its canonical id / name / upstream id.
 GOSSAU_ENTRY: dict[str, str] = {
-    "id": "gossau-sg",
+    "id": "gossau",
     "name": "Gossau SG",
     "upstream_id": "8506215",
+}
+
+#: Extra station used only by the six-station configuration fixture.
+#: It must not collide with any of the :data:`DEFAULT_STATION_ENTRIES` ids.
+EXTRA_STATION_ENTRY: dict[str, str] = {
+    "id": "wil-sg",
+    "name": "Wil SG",
+    "upstream_id": "8506200",
 }
 
 
@@ -82,6 +91,21 @@ def as_utc(moment: datetime | str) -> datetime:
     if moment.tzinfo is None:
         return moment.replace(tzinfo=UTC)
     return moment.astimezone(UTC)
+
+
+def _parse_moment(value: datetime | str) -> datetime:
+    """Parse ``value`` into a timezone aware datetime, preserving its offset.
+
+    Strings are parsed with :meth:`datetime.fromisoformat` and naive datetimes
+    are interpreted as UTC.  Aware datetimes keep their original offset so the
+    upstream payload serialized by :func:`to_api_timestamp` reflects a real
+    ``+0100``/``+0200`` value (REQ-003).
+    """
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
 
 
 def to_api_timestamp(moment: datetime) -> str:
@@ -273,9 +297,19 @@ def five_station_config(tmp_path: Path, station_entries: list[dict[str, str]]) -
 def six_station_config(
     tmp_path: Path, station_entries: list[dict[str, str]]
 ) -> Path:
-    """REQ-027: the five defaults plus 'Gossau SG'."""
+    """REQ-027: the five defaults plus a genuinely new sixth station.
+
+    ``gossau`` is part of the default five, so the extra station must be a
+    different, unique id (:data:`EXTRA_STATION_ENTRY`).
+    """
     entries = copy.deepcopy(station_entries)
-    entries.append(dict(GOSSAU_ENTRY))
+    extra = dict(EXTRA_STATION_ENTRY)
+    existing_ids = {entry["id"] for entry in entries}
+    if extra["id"] in existing_ids:  # pragma: no cover - defensive guard
+        raise RuntimeError(
+            f"EXTRA_STATION_ENTRY id {extra['id']!r} collides with a default station"
+        )
+    entries.append(extra)
     return write_station_config(tmp_path / "stations_six.json", entries)
 
 
@@ -381,7 +415,8 @@ def ingest_client(ingest_app) -> Iterator[TestClient]:
     try:
         yield test_client
     finally:
-        test_client.__exit__(None, None, None)
+        # The context manager was never entered; only ``close`` is needed.
+        test_client.close()
 
 
 @pytest.fixture
@@ -404,7 +439,7 @@ def departure_factory() -> Callable[..., Departure]:
 
     def _make(
         *,
-        station_id: str = "st-gallen",
+        station_id: str = "gss",
         line: str = "IR 13",
         destination: str = "Chur",
         planned: datetime | str | None = None,
@@ -419,7 +454,7 @@ def departure_factory() -> Callable[..., Departure]:
             as_utc(planned) if planned is not None else FIXED_NOW + timedelta(minutes=10)
         )
         expected_dt = as_utc(expected) if expected is not None else None
-        if expected_dt is None and delay_seconds:
+        if expected_dt is None and delay_seconds is not None:
             expected_dt = planned_dt + timedelta(seconds=delay_seconds)
         if delay_seconds is None and expected_dt is not None:
             delay_seconds = int((expected_dt - planned_dt).total_seconds())
@@ -451,7 +486,7 @@ def departure_series(departure_factory: Callable[..., Departure]) -> Callable[..
     def _make(
         count: int = 5,
         *,
-        station_id: str = "st-gallen",
+        station_id: str = "gss",
         line: str = "IR 13",
         destination: str = "Chur",
         start: datetime | None = None,
@@ -479,7 +514,7 @@ def delay_sample_factory(departure_factory: Callable[..., Departure]) -> Callabl
 
     def _make(
         *,
-        station_id: str = "st-gallen",
+        station_id: str = "gss",
         line: str = "IR 13",
         destination: str = "Chur",
         delay_seconds: int | None = 120,
@@ -572,6 +607,10 @@ class StationboardBuilder:
     ``number``/``operator``/``to`` and a ``stop`` object carrying the planned
     ``departure`` (with a numeric UTC offset, e.g. ``+0100``) and, when real
     time data is available, a ``prognosis`` with the expected departure.
+
+    The original ``planned`` / ``prognosis`` datetime offset is preserved when
+    serializing the upstream ``departure`` strings (REQ-003); ``as_utc`` is
+    only used to compute the numeric delay in seconds.
     """
 
     def __init__(self, station_id: str = "8506302", station_name: str = "St. Gallen") -> None:
@@ -592,9 +631,10 @@ class StationboardBuilder:
         category: str | None = None,
         number: str | None = None,
     ) -> dict[str, Any]:
-        planned_dt = (
-            as_utc(planned) if planned is not None else FIXED_NOW + timedelta(minutes=10)
-        )
+        if planned is None:
+            planned_dt = FIXED_NOW + timedelta(minutes=10)
+        else:
+            planned_dt = _parse_moment(planned)
         stop: dict[str, Any] = {
             "station": {"id": self.station_id, "name": self.station_name},
             "departure": to_api_timestamp(planned_dt),
@@ -609,8 +649,8 @@ class StationboardBuilder:
             "stop": stop,
         }
         if prognosis is not None:
-            expected_dt = as_utc(prognosis)
-            delay = int((expected_dt - planned_dt).total_seconds())
+            expected_dt = _parse_moment(prognosis)
+            delay = int((as_utc(expected_dt) - as_utc(planned_dt)).total_seconds())
             stop["delay"] = delay
             stop["prognosis"] = {
                 "departure": to_api_timestamp(expected_dt),

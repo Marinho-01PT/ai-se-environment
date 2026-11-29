@@ -124,11 +124,11 @@ class DelayStatsRepository:
     ) -> list[dict[str, Any]]:
         """Return hourly per-line delay averages for the last ``hours`` hours.
 
-        Only a lower bound on the planned departure time is applied: everything
-        planned before ``now - hours`` is excluded (REQ-016), everything newer is
-        included — including departures planned in the future relative to the wall
-        clock, because a board sample for an upcoming departure is still a valid
-        observation of the last 24 hours window of stored data.
+        The window is the closed interval ``[now - hours, now]`` on the planned
+        departure time: everything planned before the lower bound and everything
+        planned after the current time is excluded, so only departures that have
+        actually been due in the last 24 hours contribute to the statistics
+        (REQ-016).
 
         The hour bucket is materialised in Python from the stored ``hour_start``
         column (falling back to the planned departure time) so the SQL stays
@@ -141,13 +141,14 @@ class DelayStatsRepository:
         now = self._coerce_utc(self._now())
         cutoff = now - timedelta(hours=hours)
         cutoff_iso = DepartureNormalizer.to_utc_iso(cutoff)
+        now_iso = DepartureNormalizer.to_utc_iso(now)
 
         sql = (
             "SELECT line, hour_start, planned_departure, delay_seconds, cancelled "
             "FROM delay_samples "
-            "WHERE planned_departure >= ?"
+            "WHERE planned_departure >= ? AND planned_departure <= ?"
         )
-        params: list[Any] = [cutoff_iso]
+        params: list[Any] = [cutoff_iso, now_iso]
 
         if station_id:
             sql += " AND station_id = ?"

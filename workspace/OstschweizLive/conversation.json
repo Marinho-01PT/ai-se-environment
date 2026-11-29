@@ -366,6 +366,76 @@
         "round": 2
       },
       "ts": "2026-11-29T00:35:14+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/persistence/delay_stats_repository.py`: REQ-016 covers only the last 24 hours. Restore the upper bound in hourly_stats: planned_departure >= cutoff AND planned_departure <= now (now from self._now()). Departures planned in the future must not contribute. Correct the docstring that claims otherwise. Keep everything else, including record_sample, unchanged.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/persistence/delay_stats_repository.py"
+      },
+      "ts": "2026-11-29T00:36:41+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/persistence/delay_stats_repository.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/persistence/delay_stats_repository.py"
+        ]
+      },
+      "ts": "2026-11-29T00:36:53+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`tests/test_ingest_resilience_unit.py`: In test_delay_samples_skip_cancelled_and_null_delay_departures the samples are planned in 2030 (PLANNED), but hourly_stats only covers the last 24 hours of the real clock. In this one test use a base time relative to the real current UTC time (two hours ago) so that all samples lie inside the last 24 hours. Change nothing else: keep every other test, assertion and expected value exactly as it is. Do not weaken or remove any assertion.",
+      "phase": "P5",
+      "payload": {},
+      "ts": "2026-11-29T00:37:02+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`tests/test_realtime_contract_api.py`: test_stats_returns_hourly_averages_including_zero_and_large_delays and test_stats_can_be_filtered_by_station plan their samples in 2030, but /stats/delays only covers the last 24 hours of the real clock. In these two tests plan the samples relative to the real current UTC time, one to four hours ago, keeping the same delays. Change nothing else: keep every other test, assertion and expected value exactly as it is. Do not weaken or remove any assertion.",
+      "phase": "P5",
+      "payload": {},
+      "ts": "2026-11-29T00:37:16+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`tests/test_stats_api.py`: Add one new test for REQ-016: with the frozen clock, seed one departure planned one hour before now (delay 60) and one planned 48 hours after now (delay 600) for the same line and station; GET /stats/delays must return exactly one entry with avg_delay_seconds 60 and sample_count 1. The future departure must not contribute. Change nothing else: keep every other test, assertion and expected value exactly as it is. Do not weaken or remove any assertion.",
+      "phase": "P5",
+      "payload": {},
+      "ts": "2026-11-29T00:37:26+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 165 passed, 9 skipped in 30.3 s.",
+      "phase": "P5",
+      "payload": {
+        "passed": 165,
+        "failed": 0,
+        "errors": 0
+      },
+      "ts": "2026-11-29T00:38:14+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 165 passed, 9 skipped in 29.8 s.",
+      "phase": "P5",
+      "payload": {
+        "passed": 165,
+        "failed": 0,
+        "errors": 0
+      },
+      "ts": "2026-11-29T00:38:46+00:00"
     }
   ]
 }

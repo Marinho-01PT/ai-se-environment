@@ -372,27 +372,28 @@ def test_stats_returns_hourly_averages_including_zero_and_large_delays(
     client, seed_delay_samples, departure_factory
 ):
     """REQ-024: the chart data includes the values 160, 0 and 300 seconds."""
+    real_now = datetime.now(UTC)
     samples = [
         departure_factory(
             station_id="st-gallen",
             line="IR 13",
             destination="Chur",
-            planned=FIXED_NOW + timedelta(hours=1),
+            planned=real_now - timedelta(hours=3),
             delay_seconds=160,
         ),
         departure_factory(
             station_id="st-gallen",
             line="S1",
             destination="St. Gallen",
-            planned=FIXED_NOW + timedelta(hours=2),
-            expected=FIXED_NOW + timedelta(hours=2),
+            planned=real_now - timedelta(hours=2),
+            expected=real_now - timedelta(hours=2),
             delay_seconds=0,
         ),
         departure_factory(
             station_id="st-gallen",
             line="S2",
             destination="Rorschach",
-            planned=FIXED_NOW + timedelta(hours=3),
+            planned=real_now - timedelta(hours=1),
             delay_seconds=300,
         ),
     ]
@@ -415,13 +416,14 @@ def test_stats_can_be_filtered_by_station(
     client, seed_delay_samples, departure_factory
 ):
     """REQ-024: per-station filtering supports the selected-station chart."""
+    real_now = datetime.now(UTC)
     seed_delay_samples(
         [
             departure_factory(
                 station_id="wil-sg",
                 line="IR 13",
                 destination="Chur",
-                planned=FIXED_NOW + timedelta(hours=1),
+                planned=real_now - timedelta(hours=1),
                 delay_seconds=240,
             )
         ]

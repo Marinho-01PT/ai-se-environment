@@ -507,9 +507,9 @@
     },
     {
       "path": "ostschweiz_live/persistence/delay_stats_repository.py",
-      "status": "edited",
-      "sha256": "9c8b9a6cc1b4ce2574a58f5c17727ab4598d4ccf9478bdb2ee1a8d824e8ee68b",
-      "updated_at": "2026-11-29T00:34:23+00:00"
+      "status": "generated",
+      "sha256": "91bdae296c776aba8398a9b99ad8748e61975d6514a61b50e43770909736ffd8",
+      "updated_at": "2026-11-29T00:36:52+00:00"
     },
     {
       "path": "ostschweiz_live/services/stationboard_client.py",
@@ -591,5 +591,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-29T00:34:44+00:00"
+  "updated_at": "2026-11-29T00:36:53+00:00"
 }

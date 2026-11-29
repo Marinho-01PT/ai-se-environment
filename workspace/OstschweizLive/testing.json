@@ -318,8 +318,8 @@
     {
       "path": "tests/test_stats_api.py",
       "status": "generated",
-      "sha256": "80143ff6e0bbd76d8fd4f3a551f3f7ef89ba62e2f100529533ccc2e31d3f5395",
-      "updated_at": "2026-11-28T23:51:52+00:00"
+      "sha256": "a8c5c66a045152d576cf82d227adfae9638af21aaf85e2397806f0ddf415a957",
+      "updated_at": "2026-11-29T00:37:42+00:00"
     },
     {
       "path": "tests/test_ingest_pipeline_api.py",
@@ -336,8 +336,8 @@
     {
       "path": "tests/test_realtime_contract_api.py",
       "status": "generated",
-      "sha256": "30a3746b5899c0a29a7f2a6b10cd414f79b7609d68ac9fe8c1389223c68d8d5e",
-      "updated_at": "2026-11-28T23:49:07+00:00"
+      "sha256": "569cbef7a5b4153cf08ee9b3f5629719bb2afe1be48a6af5650fed09e4c9930b",
+      "updated_at": "2026-11-29T00:37:26+00:00"
     },
     {
       "path": "tests/test_health_api.py",
@@ -366,8 +366,8 @@
     {
       "path": "tests/test_ingest_resilience_unit.py",
       "status": "generated",
-      "sha256": "26439e6e43b57081b4b841ab111cf812fe5a40665bfc21c680d8922f3ef52138",
-      "updated_at": "2026-11-28T23:45:40+00:00"
+      "sha256": "5f0c0e622ab258dd9c5c61ca10679230721b8143d5a9758569404fa56f134ca8",
+      "updated_at": "2026-11-29T00:37:16+00:00"
     },
     {
       "path": "tests/test_retention_job_unit.py",
@@ -377,16 +377,16 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-29T00:35:14+00:00",
-    "passed": 164,
+    "at": "2026-11-29T00:38:46+00:00",
+    "passed": 165,
     "failed": 0,
     "errors": 0,
     "skipped": 9,
-    "duration": 30.16,
+    "duration": 29.78,
     "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "6e3d68bde858bb659a26107fedc6d18cd865485581d54babad10d1267da50421",
-    "output": ".............ssssss.ss.......................................s.......... [ 41%]\n........................................................................ [ 83%]\n.............................                                            [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n164 passed, 9 skipped, 1 warning in 29.16s\n",
+    "fingerprint": "8b53e415f96604fc3469bc33df0d5bad41536ba05186a59ca21695a43e109d53",
+    "output": ".............ssssss.ss.......................................s.......... [ 41%]\n........................................................................ [ 82%]\n..............................                                           [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n165 passed, 9 skipped, 1 warning in 28.83s\n",
     "cases": [
       {
         "nodeid": "tests/test_chaos_degradation_acceptance.py::test_serves_last_known_board_as_stale_while_upstream_is_down",
@@ -1685,6 +1685,14 @@
         "details": ""
       },
       {
+        "nodeid": "tests/test_stats_api.py::test_future_departure_does_not_contribute_to_the_statistics",
+        "file": "tests/test_stats_api.py",
+        "name": "test_future_departure_does_not_contribute_to_the_statistics",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
         "nodeid": "tests/test_stats_api.py::test_hours_query_parameter_widens_the_window_to_seven_days",
         "file": "tests/test_stats_api.py",
         "name": "test_hours_query_parameter_widens_the_window_to_seven_days",
@@ -1773,7 +1781,7 @@
         "details": ""
       }
     ],
-    "label": "fix round 2"
+    "label": "manual"
   },
   "history": [
     {
@@ -1805,6 +1813,16 @@
       "at": "2026-11-29T00:33:34+00:00",
       "label": "fix round 1",
       "summary": "159 passed, 3 failed, 2 error(s), 9 skipped"
+    },
+    {
+      "at": "2026-11-29T00:35:14+00:00",
+      "label": "fix round 2",
+      "summary": "164 passed, 9 skipped"
+    },
+    {
+      "at": "2026-11-29T00:38:14+00:00",
+      "label": "manual",
+      "summary": "165 passed, 9 skipped"
     }
   ],
   "fix_rounds": [
@@ -1866,5 +1884,5 @@
       "after": "164 passed, 9 skipped"
     }
   ],
-  "updated_at": "2026-11-29T00:35:14+00:00"
+  "updated_at": "2026-11-29T00:38:46+00:00"
 }

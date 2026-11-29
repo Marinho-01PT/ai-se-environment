@@ -205,6 +205,36 @@ def test_departure_older_than_24_hours_does_not_contribute(
     assert response.json() == []
 
 
+def test_future_departure_does_not_contribute_to_the_statistics(
+    stats_client: Any,
+    departure_factory: Callable[..., Any],
+    record_samples: Callable[..., Any],
+) -> None:
+    """REQ-016: a departure planned after "now" is outside the last-24-hours window."""
+    one_hour_before = STATS_NOW - timedelta(hours=1)
+    forty_eight_hours_after = STATS_NOW + timedelta(hours=48)
+    record_samples(
+        [
+            departure_factory(
+                station_id="st-gallen", line="S1", planned=one_hour_before, delay_seconds=60
+            ),
+            departure_factory(
+                station_id="st-gallen", line="S1", planned=forty_eight_hours_after, delay_seconds=600
+            ),
+        ]
+    )
+
+    response = stats_client.get("/stats/delays")
+
+    assert response.status_code == 200
+    entries = response.json()
+    assert len(entries) == 1
+    assert entries[0]["line"] == "S1"
+    assert entries[0]["hour_start"] == _hour_start(one_hour_before)
+    assert entries[0]["avg_delay_seconds"] == 60
+    assert entries[0]["sample_count"] == 1
+
+
 def test_hours_query_parameter_widens_the_window_to_seven_days(
     stats_client: Any,
     stats_clock: Any,

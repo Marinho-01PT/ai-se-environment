@@ -274,3 +274,15 @@ No test function or assertion was removed (only conftest.py changed among the te
 - **Root cause category:** wrong API assumption / hallucination
 - **Resolution:** unresolved - needs a check against the real API
 - **Human intervention needed?** yes
+
+### P5 final (29 Nov): approved with known gaps - 165 passed, 9 skipped (two runs)
+- **F-26 -> fixed** with developer feedback (4 calls; P4 reopened and re-approved): upper bound
+  restored; the three tests that relied on 2030 data for the statistics now use times relative to
+  the real clock with unchanged assertions; one new test excludes a departure 48 hours ahead. The
+  direct call from F-26 now returns only the past sample. `record_sample()` stays in the product
+  code because conftest.py uses it.
+- **Known gaps at approval:** F-21/F-27 (9 skipped tests for REQ-026, REQ-028, REQ-030, NFR-007),
+  F-28 (station ids), F-04/F-16 (cancellation field). Postgres, real Redis, two separate processes
+  and the browser frontend have never been executed. REQ-031 (compose E2E) and REQ-032 (headless
+  browser) are only approximated in-process.
+- Human interventions in P5: diagnosis of F-19/F-20, websocket test cleanup, tool fix F-25, F-26.

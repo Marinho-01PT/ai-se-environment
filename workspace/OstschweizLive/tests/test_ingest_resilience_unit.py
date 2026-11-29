@@ -624,11 +624,16 @@ def test_delay_samples_skip_cancelled_and_null_delay_departures(
     """REQ-008/REQ-016: cancelled and null-delay departures feed no delay sample."""
     repository = core.delay_stats_repository
 
+    # ``hourly_stats`` only covers the last 24 hours of the real clock, so this
+    # test seeds its samples relative to the current UTC time (two hours ago)
+    # instead of the fixed 2030 fixture instant.
+    base = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=2)
+
     cancelled = departure_factory(
         station_id="st-gallen",
         line="IR 13",
         destination="Chur",
-        planned=PLANNED + timedelta(minutes=10),
+        planned=base + timedelta(minutes=10),
         delay_seconds=600,
         cancelled=True,
     )
@@ -636,7 +641,7 @@ def test_delay_samples_skip_cancelled_and_null_delay_departures(
         station_id="st-gallen",
         line="IR 13",
         destination="Chur",
-        planned=PLANNED + timedelta(minutes=20),
+        planned=base + timedelta(minutes=20),
         delay_seconds=None,
         has_real_time=False,
     )
@@ -648,7 +653,7 @@ def test_delay_samples_skip_cancelled_and_null_delay_departures(
         station_id="st-gallen",
         line="IR 13",
         destination="Chur",
-        planned=PLANNED,
+        planned=base,
         delay_seconds=120,
     )
     repository.record_departures([healthy])

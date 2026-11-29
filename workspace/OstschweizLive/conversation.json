@@ -236,6 +236,84 @@
         "round": 1
       },
       "ts": "2026-11-29T00:12:46+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/persistence/departure_repository.py`: Every insert fails with 'NOT NULL constraint failed: departures.updated_at'. The real schema in persistence/database.py is:\ndepartures(departure_id TEXT PRIMARY KEY, station_id TEXT NOT NULL, line TEXT NOT NULL, destination TEXT NOT NULL, planned_departure TEXT NOT NULL, expected_departure TEXT, delay_seconds INTEGER, has_real_time BOOLEAN NOT NULL, cancelled BOOLEAN NOT NULL, last_success_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(station_id, line, destination, planned_departure)).\nWrite updated_at (current UTC time via to_utc_iso) in both INSERT and UPDATE. last_success_at is NOT NULL: keep or add the fallback to the current UTC time when the departure has none. Do not hide a total failure: if every departure of a non-empty batch fails to persist, raise the last exception so the caller notices. Keep the public interface.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/persistence/departure_repository.py"
+      },
+      "ts": "2026-11-29T00:14:20+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/persistence/departure_repository.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/persistence/departure_repository.py"
+        ]
+      },
+      "ts": "2026-11-29T00:14:45+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/persistence/delay_stats_repository.py`: Every insert fails with 'NOT NULL constraint failed: delay_samples.hour_start'. The real schema in persistence/database.py is:\ndelay_samples(departure_id TEXT PRIMARY KEY, station_id TEXT NOT NULL, line TEXT NOT NULL, destination TEXT NOT NULL, planned_departure TEXT NOT NULL, hour_start TEXT NOT NULL, delay_seconds INTEGER, cancelled BOOLEAN NOT NULL, updated_at TEXT NOT NULL).\nUse this schema directly: remove the runtime schema introspection and the _has_* switches. Write hour_start (planned departure truncated to the UTC hour, via to_utc_iso) and updated_at on insert and on conflict update. cancelled is BOOLEAN on Postgres and INTEGER on SQLite, so pass a Python bool as a parameter and filter cancelled rows in Python instead of comparing with 0 in SQL. Keep the public interface.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/persistence/delay_stats_repository.py"
+      },
+      "ts": "2026-11-29T00:14:45+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/persistence/delay_stats_repository.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/persistence/delay_stats_repository.py"
+        ]
+      },
+      "ts": "2026-11-29T00:15:01+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/api/websocket.py`: Clients of configured stations hang forever in the handshake. WebSocketHub.connect(client_id, station_id, websocket) only registers the client and subscribes to the bus. It does NOT call websocket.accept() and does NOT send the snapshot, and nobody else does. In _serve_websocket, for a configured station: first await websocket.accept(), then await hub.connect(...), then build the board with board_service.get_departures(station_id) (synchronous, run it with asyncio.to_thread), then await hub.send_snapshot(client_id, board), then run the receive loop. Keep close code 4404 for unknown stations and the cleanup in finally. Correct the docstrings that say the hub accepts the socket or sends the snapshot.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/api/websocket.py"
+      },
+      "ts": "2026-11-29T00:15:01+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/api/websocket.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/api/websocket.py"
+        ]
+      },
+      "ts": "2026-11-29T00:15:09+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: timed out in 300.0 s. Use 'Auto-fix' or fix files in the Tests tab.",
+      "phase": "P5",
+      "payload": {
+        "passed": 0,
+        "failed": 0,
+        "errors": 0
+      },
+      "ts": "2026-11-29T00:20:17+00:00"
     }
   ]
 }

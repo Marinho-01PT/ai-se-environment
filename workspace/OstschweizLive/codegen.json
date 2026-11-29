@@ -502,14 +502,14 @@
     {
       "path": "ostschweiz_live/persistence/departure_repository.py",
       "status": "generated",
-      "sha256": "67644cac34bdc012122ccc4f3f8c00878e52d88bd4ce83dc4ce88c3b142a48a0",
-      "updated_at": "2026-11-26T21:28:18+00:00"
+      "sha256": "adb4e748d19e65239a4fbd580606d0e552c41fbfde908e357853aa1ee032ab1d",
+      "updated_at": "2026-11-29T00:14:45+00:00"
     },
     {
       "path": "ostschweiz_live/persistence/delay_stats_repository.py",
       "status": "generated",
-      "sha256": "13c4193423a7ee1c880f113eb6170558272d70dffbb45b90beaae1d29bb30341",
-      "updated_at": "2026-11-26T21:27:11+00:00"
+      "sha256": "c40bc845d67edb3982455134306ef3ee2c0d1537ce6d5e7e227f425fcc3c35cd",
+      "updated_at": "2026-11-29T00:15:01+00:00"
     },
     {
       "path": "ostschweiz_live/services/stationboard_client.py",
@@ -568,8 +568,8 @@
     {
       "path": "ostschweiz_live/api/websocket.py",
       "status": "generated",
-      "sha256": "edc518a275f198508ba041c9daf1b1f7b95aec5e0e1743670b5121e6bfab77f2",
-      "updated_at": "2026-11-26T21:36:03+00:00"
+      "sha256": "501a470556a3caa2d6337722c7fc2ca09358c097164513cb207a58bf967a5c3f",
+      "updated_at": "2026-11-29T00:15:08+00:00"
     },
     {
       "path": "ostschweiz_live/static/index.html",
@@ -591,5 +591,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-26T21:41:21+00:00"
+  "updated_at": "2026-11-29T00:15:09+00:00"
 }

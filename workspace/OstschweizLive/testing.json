@@ -377,7 +377,7 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-29T00:12:46+00:00",
+    "at": "2026-11-29T00:20:17+00:00",
     "passed": 0,
     "failed": 0,
     "errors": 0,
@@ -385,15 +385,20 @@
     "duration": 300.03,
     "exit_code": null,
     "timed_out": true,
-    "fingerprint": "854aeba079f658d67baf4923b6ba09e90e72ddc9426b685c6a55e45d7c5413d2",
-    "output": "FFF..F...F.F.ssssss.ssF...FFFFFFFFF........F.FFFFFF.FF.....FFs.......... [ 41%]\n.........FFF...FFFFFFFFFF....FFF......FFFFFFFFFFF.EEF....FFFFFFFFF...... [ 83%]\n...FF....F....FF.FFF..FF\n[timed out after 300 s]",
+    "fingerprint": "6f046b903167c6b6867b368292db6259dc3234f5dedc5c7a7661ffeabf47c127",
+    "output": "...........F.ssssss.ssF...FFFFFFFFF........F................Fs.......... [ 41%]\n.........FFF.......FFFFFF....FFF......FFFFFFFFFFF.EEF................... [ 83%]\n...FF....F.........F.......F\n[timed out after 300 s]",
     "cases": [],
-    "label": "fix round 1"
+    "label": "manual"
   },
   "history": [
     {
       "at": "2026-11-28T23:58:55+00:00",
       "label": "manual",
+      "summary": "timed out"
+    },
+    {
+      "at": "2026-11-29T00:12:46+00:00",
+      "label": "fix round 1",
       "summary": "timed out"
     }
   ],
@@ -414,5 +419,5 @@
       "after": "timed out"
     }
   ],
-  "updated_at": "2026-11-29T00:12:46+00:00"
+  "updated_at": "2026-11-29T00:20:17+00:00"
 }

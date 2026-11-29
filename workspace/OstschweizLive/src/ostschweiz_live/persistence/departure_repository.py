@@ -16,7 +16,7 @@ and boolean flags are stored as ``0``/``1`` integer flags.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any
 
@@ -31,7 +31,8 @@ __all__ = ["DepartureRepository"]
 #: Column list shared by the INSERT and the board SELECT statements.
 _COLUMN_LIST: str = (
     "departure_id, station_id, line, destination, planned_departure, "
-    "expected_departure, delay_seconds, has_real_time, cancelled, last_success_at"
+    "expected_departure, delay_seconds, has_real_time, cancelled, last_success_at, "
+    "updated_at"
 )
 
 #: Look up the stored row for one deduplication identity (REQ-006).
@@ -42,13 +43,16 @@ _SELECT_IDENTITY_SQL: str = (
 )
 
 #: Insert a brand new departure row (REQ-007).
-_INSERT_SQL: str = f"INSERT INTO departures ({_COLUMN_LIST}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_INSERT_SQL: str = (
+    f"INSERT INTO departures ({_COLUMN_LIST}) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
 
 #: Refresh an existing departure row, matched by its natural key (REQ-006).
 _UPDATE_SQL: str = (
     "UPDATE departures "
     "SET departure_id = ?, expected_departure = ?, delay_seconds = ?, "
-    "has_real_time = ?, cancelled = ?, last_success_at = ? "
+    "has_real_time = ?, cancelled = ?, last_success_at = ?, updated_at = ? "
     "WHERE station_id = ? AND line = ? AND destination = ? AND planned_departure = ?"
 )
 
@@ -93,20 +97,33 @@ class DepartureRepository:
         nothing for an unchanged poll (REQ-008).  A departure that is seen for
         the first time is always reported as changed.
 
+        A single broken row never takes the rest of the board down, but a
+        batch in which *every* row fails is surfaced to the caller as an
+        exception so a broken schema or a dead database is never silently
+        swallowed.
+
         Returns:
             The subset of ``departures`` that must be fanned out.
+
+        Raises:
+            Exception: The last persistence error when a non-empty batch could
+                not be persisted at all.
         """
         changed: list[Departure] = []
+        attempted = 0
         failed = 0
+        last_error: Exception | None = None
 
         for departure in departures or []:
             if departure is None:  # defensive: normalizer never yields None
                 continue
+            attempted += 1
             try:
                 if self._upsert_one(departure):
                     changed.append(departure)
             except Exception as exc:  # keep the rest of the board usable
                 failed += 1
+                last_error = exc
                 logger.warning(
                     "Could not persist departure %s of station %s: %s",
                     getattr(departure, "departure_id", "?"),
@@ -119,11 +136,16 @@ class DepartureRepository:
             logger.error(
                 "Failed to persist %d of %d departures",
                 failed,
-                len(departures or []),
+                attempted,
             )
+            if attempted and failed == attempted and last_error is not None:
+                # Never hide a total failure: the poll must be reported as failed
+                # so the circuit breaker and the operator notice it.
+                raise last_error
+
         logger.debug(
             "Upserted %d departures, %d changed",
-            len(departures or []),
+            attempted,
             len(changed),
         )
         return changed
@@ -241,6 +263,7 @@ class DepartureRepository:
             self._flag(departure.has_real_time),
             self._flag(departure.cancelled),
             self._last_success_iso(departure),
+            self._now_iso(),
         )
 
     def _update_values(self, departure: Departure, planned_iso: str) -> tuple[Any, ...]:
@@ -251,6 +274,7 @@ class DepartureRepository:
             self._flag(departure.has_real_time),
             self._flag(departure.cancelled),
             self._last_success_iso(departure),
+            self._now_iso(),
             departure.station_id,
             departure.line,
             departure.destination,
@@ -323,6 +347,11 @@ class DepartureRepository:
         )
 
     @staticmethod
+    def _now_iso() -> str:
+        """Current UTC time as the single ``Z``-suffixed ISO-8601 string."""
+        return DepartureNormalizer.to_utc_iso(datetime.now(timezone.utc))
+
+    @staticmethod
     def _optional_iso(value: datetime | None) -> str | None:
         if value is None:
             return None
@@ -330,6 +359,7 @@ class DepartureRepository:
 
     @classmethod
     def _last_success_iso(cls, departure: Departure) -> str:
+        """Return the poll timestamp, falling back to now (column is NOT NULL)."""
         last_success = departure.last_success_at or datetime.now(timezone.utc)
         if last_success.tzinfo is None:
             last_success = last_success.replace(tzinfo=timezone.utc)

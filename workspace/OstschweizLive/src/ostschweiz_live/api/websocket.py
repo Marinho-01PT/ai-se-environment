@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any
@@ -99,6 +100,18 @@ def configure_websocket_router(
     _board_service_override = board_service
 
 
+async def _build_snapshot(
+    board_service: DepartureBoardService, station_id: str
+) -> dict[str, Any]:
+    """Build the REST-shaped departure board snapshot for one station (REQ-017).
+
+    ``DepartureBoardService.get_departures`` is synchronous and performs
+    blocking database work, so it is executed in a worker thread to keep the
+    event loop responsive for all other WebSocket clients (NFR-001).
+    """
+    return await asyncio.to_thread(board_service.get_departures, station_id)
+
+
 async def _serve_websocket(
     websocket: WebSocket,
     station_id: str,
@@ -107,10 +120,18 @@ async def _serve_websocket(
 ) -> None:
     """Serve one station WebSocket connection.
 
-    The hub accepts the socket, registers the client, sends the REST-built
-    snapshot as the first message and subscribes to the station's Redis
-    channel (REQ-017, REQ-018).  This coroutine only keeps the connection
-    alive and guarantees cleanup on disconnect (REQ-020).
+    The flow for a configured station is:
+
+    1. accept the ASGI WebSocket handshake,
+    2. register the client with :class:`WebSocketHub`, which subscribes the
+       station's Redis channel on the first client (REQ-018),
+    3. build the current board through the REST read model and send it as the
+       first message (REQ-017),
+    4. keep the connection open, consuming the receive channel so that
+       disconnects are noticed promptly, and finally remove the client
+       (REQ-020).
+
+    Unknown stations are rejected with close code 4404 (REQ-019).
     """
     # Reject unknown stations with the required close code (REQ-019).
     if not board_service.station_exists(station_id):
@@ -124,16 +145,26 @@ async def _serve_websocket(
         return
 
     client_id = uuid.uuid4().hex
-    connected = False
+    registered = False
     try:
-        # WebSocketHub.connect accepts the socket, sends the snapshot and
-        # registers the station subscription (REQ-017, REQ-018).
-        await hub.connect(client_id, station_id, websocket)
-        connected = True
+        # The handshake must be completed by this coroutine: WebSocketHub.connect
+        # only registers the client and manages the Redis subscription.
+        await websocket.accept()
 
-        # Keep the connection open until the peer disconnects.  The browser
-        # SPA does not need to send application messages, but we must consume
-        # the ASGI receive channel to notice disconnects promptly (REQ-020).
+        # Register the client; the hub subscribes to the station channel on the
+        # first client and refcounts further clients (REQ-018, NFR-001).
+        await hub.connect(client_id, station_id, websocket)
+        registered = True
+
+        # Send the current board as the very first message (REQ-017).  The
+        # snapshot is built from Postgres so it keeps working while the
+        # upstream API is down (REQ-012).
+        board = await _build_snapshot(board_service, station_id)
+        await hub.send_snapshot(client_id, board)
+
+        # Keep the connection open until the peer disconnects.  The browser SPA
+        # does not need to send application messages, but we must consume the
+        # ASGI receive channel to notice disconnects promptly (REQ-020).
         while True:
             message = await websocket.receive()
             if message["type"] == "websocket.disconnect":
@@ -150,7 +181,7 @@ async def _serve_websocket(
             client_id,
             station_id,
         )
-        if connected:
+        if registered:
             try:
                 await websocket.close(code=WS_CLOSE_INTERNAL_ERROR)
             except Exception:  # pragma: no cover - best-effort close
@@ -161,8 +192,16 @@ async def _serve_websocket(
                 )
     finally:
         # Always remove the client so refcounts and Redis subscriptions are
-        # cleaned up, even when connect() failed part-way (REQ-020).
-        await hub.disconnect(client_id, station_id)
+        # cleaned up, even when connect() or the snapshot failed part-way
+        # (REQ-020).
+        try:
+            await hub.disconnect(client_id, station_id)
+        except Exception:  # pragma: no cover - cleanup must never raise
+            logger.exception(
+                "Failed to clean up WebSocket client %s on station %s",
+                client_id,
+                station_id,
+            )
         logger.debug(
             "WebSocket client %s removed from station %s",
             client_id,

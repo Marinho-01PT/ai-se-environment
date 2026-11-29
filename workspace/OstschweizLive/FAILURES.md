@@ -72,14 +72,14 @@ consistency warnings. The deployment diagram models all five containers correctl
 - **What happened:** `DelayStatsRepository.record_departures()` exists, but no class calls it: `IngestService` has no association to `DelayStatsRepository`, so the statistics table would stay empty. Smaller smell: `Departure` carries `last_success_at`, which is a per-station poll fact, not a property of a departure.
 - **Root cause category:** missing context (no flow-level check across the class diagram)
 - **Resolution:** deliberately not fixed by the human in P2, to test whether the P3 design review finds it.
-- **Human intervention needed?** to be seen in P3
+- **Human intervention needed?** no (found by the P3 review, S-01)
 
 ### F-08: Design has two services, the environment produces one package (expected conflict)
 - **What I tried:** compare the design with what P4/P6 can generate.
 - **What happened:** the design assigns classes to ingest-service, api-service and a separate frontend container (deployment diagram), but no class says which service it belongs to (`RedisBus`, `StationConfig` are used by both). P4 generates one Python package with one entrypoint; P6 renders one app service.
 - **Root cause category:** tooling/environment limit
 - **Resolution:** unresolved, expected to surface in P4 (plan) and P6 (compose).
-- **Human intervention needed?** probably
+- **Human intervention needed?** yes (see F-30)
 
 ## P3 Design refinement (3 LLM calls: 1 review 27 s + 2 apply 113 s / 48 s, design rev 3, approved)
 

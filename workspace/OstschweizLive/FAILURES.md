@@ -385,3 +385,44 @@ filled, live row added after a Redis message. Ingest fetched 5 stationboards (40
 Not tested: upstream outage (no stored data to become stale), statistics with real data, 1000
 clients. Subscription cleanup is inconclusive: NUMSUB stayed 1 while a browser page was open.
 Own mistake: the first compose version built one image twice and failed; corrected.
+
+### Second run of the manual stack (29 Nov): first real end-to-end data
+`departure_repository.py` and `app.js` regenerated with developer feedback (2 calls, 166 passed /
+9 skipped, P4/P5 re-approved). With real data: 201 departures of 5 stations stored in Postgres, no
+duplicates by identity, 144 delay samples, statistics returned, one live WebSocket update in 70 s.
+
+Simulated outage (ingest cut off from the internet for 2 min): backoff 1.1 / 1.8 / 4.3 / 8.5 s,
+circuit opened after 5 failures, one probe per station about 60 s later, API kept answering 200 with
+30 departures, `is_stale` became true between 60 and 80 s after the cut (last success 19 s earlier),
+false again between 20 and 30 s after reconnecting.
+
+- **F-32 -> fixed.** The developer's F-19 feedback had asked for bool parameters only in the
+  statistics repository; that omission contributed to F-32.
+- **F-34 -> partly fixed:** the banner now appears (checked in the browser), see F-36. The empty
+  board and empty chart texts were not re-checked.
+- The first browser check during the outage was discarded: the browser used a cached old app.js.
+  A second one was discarded because the data was only 58 s old.
+
+### F-36: The banner stays after recovery when no departure changes
+- **What I tried:** open the page with stale data, start ingest, wait 100 s.
+- **What happened:** the API reported `is_stale` false, the banner stayed visible. Inferred from the code: the page clears it through WebSocket messages, and ingest publishes only changed departures, so an unchanged poll sends nothing. REQ-032 AC2 (disappears within 60 s) failed in this run. The opposite follows from the same rule: 90 s without a change show "data stale" although data is fresh.
+- **Root cause category:** async/real-time complexity (requirement REQ-008 "publish changes only" conflicts with REQ-023; not found in P1-P3)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-37: Smaller display errors seen in the browser
+- **What I tried:** look at the real board.
+- **What happened:** "Updated 09:27:39 UTC" shows local time (real UTC 08:27:39). Long-distance trains appear as `EC000198`, because their `number` is the train number.
+- **Root cause category:** wrong API assumption / hallucination (EC), other (time label)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-38: No cache rules for static files
+- **What I tried:** reload the page after the fix.
+- **What happened:** the browser kept the old app.js from its cache; users would keep a broken frontend after an update.
+- **Root cause category:** other
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+Not tested: 1000 clients, 10-minute outage, HTTP 500 / timeout answers (the cut caused DNS errors),
+subscription cleanup with no client left, DST in operation, real cancellations (F-04/F-16).

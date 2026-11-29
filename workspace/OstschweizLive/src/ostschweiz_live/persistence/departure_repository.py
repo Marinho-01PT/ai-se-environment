@@ -10,7 +10,8 @@ All SQL is written in the portable ``?``-placeholder dialect that
 :class:`ostschweiz_live.persistence.database.Database` translates for Postgres.
 Timestamps are stored as ISO-8601 UTC strings with a ``Z`` suffix, which keeps
 lexicographic ordering identical to chronological ordering on both backends,
-and boolean flags are stored as ``0``/``1`` integer flags.
+and boolean flags are passed as native Python ``bool`` parameters so Postgres
+``boolean`` columns accept them (sqlite3 stores them as 0/1 integers).
 """
 
 from __future__ import annotations
@@ -260,8 +261,8 @@ class DepartureRepository:
             planned_iso,
             self._optional_iso(departure.expected_departure),
             departure.delay_seconds,
-            self._flag(departure.has_real_time),
-            self._flag(departure.cancelled),
+            bool(departure.has_real_time),
+            bool(departure.cancelled),
             self._last_success_iso(departure),
             self._now_iso(),
         )
@@ -271,8 +272,8 @@ class DepartureRepository:
             self._departure_id(departure, planned_iso),
             self._optional_iso(departure.expected_departure),
             departure.delay_seconds,
-            self._flag(departure.has_real_time),
-            self._flag(departure.cancelled),
+            bool(departure.has_real_time),
+            bool(departure.cancelled),
             self._last_success_iso(departure),
             self._now_iso(),
             departure.station_id,
@@ -364,11 +365,6 @@ class DepartureRepository:
         if last_success.tzinfo is None:
             last_success = last_success.replace(tzinfo=timezone.utc)
         return DepartureNormalizer.to_utc_iso(last_success)
-
-    @staticmethod
-    def _flag(value: bool) -> int:
-        """Store boolean flags as portable 0/1 integers."""
-        return 1 if value else 0
 
     @staticmethod
     def _text(value: Any) -> str:

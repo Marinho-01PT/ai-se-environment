@@ -322,9 +322,10 @@
         if (empty && !this.empty_element.textContent) {
           this.empty_element.textContent = 'No upcoming departures';
         }
-        if (!empty) {
-          this.empty_element.style.display = 'none';
-        }
+        // `hidden` is used as well because index.html ships the element hidden
+        // and the stylesheet enforces [hidden] { display: none !important }.
+        this.empty_element.hidden = !empty;
+        this.empty_element.style.display = empty ? 'block' : 'none';
       }
       if (this.board_element) {
         this.board_element.style.display = empty ? 'none' : '';
@@ -431,12 +432,14 @@
       if (entries.length === 0) {
         if (this.chart_empty_element) {
           this.chart_empty_element.textContent = 'No delay data yet';
+          this.chart_empty_element.hidden = false;
           this.chart_empty_element.style.display = 'block';
         }
         return;
       }
       if (this.chart_empty_element) {
         this.chart_empty_element.textContent = '';
+        this.chart_empty_element.hidden = true;
         this.chart_empty_element.style.display = 'none';
       }
       if (!chart) {
@@ -803,6 +806,10 @@
         if (this.stale_element.textContent.trim().toLowerCase() !== 'data stale') {
           this.stale_element.textContent = 'data stale';
         }
+        // index.html ships the banner with the `hidden` attribute and the
+        // stylesheet enforces [hidden] { display: none !important }, so the
+        // property (not only the inline style) has to be toggled (REQ-023).
+        this.stale_element.hidden = !stale;
         this.stale_element.style.display = stale ? 'block' : 'none';
         this.stale_element.classList.toggle('is-visible', stale);
         this.stale_element.setAttribute('data-stale', stale ? 'true' : 'false');
@@ -908,6 +915,7 @@
       }
       if (this.empty_element) {
         this.empty_element.textContent = message;
+        this.empty_element.hidden = false;
         this.empty_element.style.display = 'block';
       }
     }

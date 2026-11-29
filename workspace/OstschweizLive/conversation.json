@@ -500,6 +500,38 @@
         "errors": 0
       },
       "ts": "2026-11-29T08:15:25+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "request",
+      "text": "Containerise the tested application.",
+      "phase": "P6",
+      "payload": {
+        "guidance": null
+      },
+      "ts": "2026-11-29T08:16:08+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "deploy",
+      "text": "Container configuration: web service on port 8000 on all interfaces, start: `python -m ostschweiz_live api --host 0.0.0.0 --port 8000`. Wrote deploy/Dockerfile, deploy/docker-compose.yml and deploy/README.md. Static check: no problems. Start check FAILED: `python -m ostschweiz_live api --host 0.0.0.0 --port 8000` did not come up (no HTTP answer within 25 s).",
+      "phase": "P6",
+      "payload": {
+        "kind": "web",
+        "port": 8000
+      },
+      "ts": "2026-11-29T08:17:13+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "smoke",
+      "text": "\u274c Smoke test: No HTTP answer from /health within 40 s (Remote end closed connection without response). (91 s)",
+      "phase": "P6",
+      "payload": {
+        "ok": false,
+        "stage": "http"
+      },
+      "ts": "2026-11-29T08:18:57+00:00"
     }
   ]
 }

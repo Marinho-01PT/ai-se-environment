@@ -325,3 +325,22 @@ The fixture tests therefore stay skipped.
   SN22, IR13, S2. One new test runs the normalizer on the unmodified recording and fails if the
   file is missing.
 - **F-04/F-16** stay open (no cancellation in the sample).
+
+## P6 Deployment (blocked, not approved)
+
+Config created (39 s), static check without problems, image builds (260 MB). F-00 is resolved:
+Docker 28.5.1 was running.
+
+### F-30: The rendered compose file cannot run this system
+- **What I tried:** create the deployment, run the start check and the Docker smoke test.
+- **What happened:** the configuration points at `postgres:5432` and `redis:6379`, but the fixed compose template renders one `app` service: no postgres, redis, ingest-service or frontend container, no volume, no mount for `/config/stations.json`. Start check (25 s) and smoke test (40 s) both fail with `failed to resolve host 'postgres'`. The static check does not compare the hosts in the environment variables with the services.
+- **Root cause category:** tooling/environment limit (F-08 materialised)
+- **Resolution:** unresolved. Switching the deployment to SQLite would probably turn the gate green, but it would drop Postgres and run no ingest process, so it was not done. The deployment-fix loop was not run: it may only change code, and code is not the cause.
+- **Human intervention needed?** yes
+
+### F-31: The start check has no concept of companion services
+- **What I tried:** find a way to pass the P6 gate without reducing the scope.
+- **What happened:** `local_start_check` and `build_and_smoke` start one process/container without dependencies. Any app that needs a database or broker at startup fails by design, even with a correct compose file. P6, and therefore P7, cannot be reached for this architecture.
+- **Root cause category:** tooling/environment limit
+- **Resolution:** unresolved
+- **Human intervention needed?** yes (tool extension or a manually written compose file)

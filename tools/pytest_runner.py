@@ -171,10 +171,14 @@ def run_pytest(project_dir: Path, python: Path | str | None = None,
     report = project_dir / REPORT_DIR / "junit.xml"
     report.parent.mkdir(exist_ok=True)
     report.unlink(missing_ok=True)
+    # Own empty config and rootdir: otherwise pytest finds the tool's pytest.ini above the
+    # project, and the reported test paths no longer match the test plan.
+    config = report.parent / "pytest.ini"
+    config.write_text("[pytest]\n", encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(project_dir / "src"), "PYTHONDONTWRITEBYTECODE": "1",
            "PYTHONIOENCODING": "utf-8"}
     cmd = [python, "-m", "pytest", "tests", "-q", "-rfE", "--tb=short", "-p", "no:cacheprovider",
-           f"--junitxml={report}", "-o", "junit_family=xunit1"]
+           "-c", str(config), f"--rootdir={project_dir}", f"--junitxml={report}", "-o", "junit_family=xunit1"]
     start = time.monotonic()
     try:
         res = subprocess.run(cmd, cwd=project_dir, env=env, capture_output=True, text=True,

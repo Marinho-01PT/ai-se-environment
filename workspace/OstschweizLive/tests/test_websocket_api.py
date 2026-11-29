@@ -36,6 +36,21 @@ def _wait_for_no_subscriptions(client, bus, max_yields=100):
     assert bus.active_subscriptions == 0
 
 
+def _close_all(sessions):
+    """Close every still-open WebSocket session; never raises, never leaks.
+
+    Closing is done in LIFO order and each session is removed from the list
+    before its ``__exit__`` runs, so the helper can safely be called twice
+    (once from the test body and once from its ``finally`` block).
+    """
+    while sessions:
+        session = sessions.pop()
+        try:
+            session.__exit__(None, None, None)
+        except Exception:  # pragma: no cover - defensive: teardown must never fail
+            pass
+
+
 def test_websocket_snapshot_on_connect(
     tmp_path, client_factory, seed_departures, departure_series
 ):
@@ -44,8 +59,14 @@ def test_websocket_snapshot_on_connect(
     departures = departure_series(count=12, station_id="gss")
     seed_departures(departures)
     client = client_factory(config_path)
-    with client.websocket_connect("/ws/stations/gss") as ws:
-        message = ws.receive_json()
+    sessions = []
+    try:
+        session = client.websocket_connect("/ws/stations/gss")
+        sessions.append(session)
+        session.__enter__()
+        message = session.receive_json()
+    finally:
+        _close_all(sessions)
     assert message["type"] == "snapshot"
     assert len(message["departures"]) == 12
 
@@ -58,13 +79,19 @@ def test_websocket_receives_update(
     departures = departure_series(count=1, station_id="gss")
     seed_departures(departures)
     client = client_factory(config_path)
-    with client.websocket_connect("/ws/stations/gss") as ws:
-        snapshot = ws.receive_json()
+    sessions = []
+    try:
+        session = client.websocket_connect("/ws/stations/gss")
+        sessions.append(session)
+        session.__enter__()
+        snapshot = session.receive_json()
         assert snapshot["type"] == "snapshot"
         bus = _get_redis_bus(client)
         payload = {"departure_id": "test-departure-123", "line": "IR 13", "delay_seconds": 120}
         client.portal.call(bus.publish_change, "gss", payload)
-        message = ws.receive_json()
+        message = session.receive_json()
+    finally:
+        _close_all(sessions)
     assert message["type"] == "update"
     assert "test-departure-123" in json.dumps(message)
 
@@ -87,16 +114,18 @@ def test_websocket_disconnect_cleans_up_subscription(
     client = client_factory(config_path)
     bus = _get_redis_bus(client)
     sessions = []
-    for _ in range(10):
-        session = client.websocket_connect("/ws/stations/gss")
-        session.__enter__()
-        session.receive_json()
-        sessions.append(session)
-    assert bus.active_subscriptions == 1
-    for session in sessions:
-        session.__exit__(None, None, None)
-    _wait_for_no_subscriptions(client, bus)
-    assert bus.active_subscriptions == 0
+    try:
+        for _ in range(10):
+            session = client.websocket_connect("/ws/stations/gss")
+            sessions.append(session)
+            session.__enter__()
+            session.receive_json()
+        assert bus.active_subscriptions == 1
+        _close_all(sessions)
+        _wait_for_no_subscriptions(client, bus)
+        assert bus.active_subscriptions == 0
+    finally:
+        _close_all(sessions)
 
 
 def test_websocket_many_clients_single_subscription(
@@ -109,13 +138,15 @@ def test_websocket_many_clients_single_subscription(
     client = client_factory(config_path)
     bus = _get_redis_bus(client)
     sessions = []
-    for _ in range(20):
-        session = client.websocket_connect("/ws/stations/gss")
-        session.__enter__()
-        session.receive_json()
-        sessions.append(session)
-    assert bus.active_subscriptions == 1
-    for session in sessions:
-        session.__exit__(None, None, None)
-    _wait_for_no_subscriptions(client, bus)
-    assert bus.active_subscriptions == 0
+    try:
+        for _ in range(20):
+            session = client.websocket_connect("/ws/stations/gss")
+            sessions.append(session)
+            session.__enter__()
+            session.receive_json()
+        assert bus.active_subscriptions == 1
+        _close_all(sessions)
+        _wait_for_no_subscriptions(client, bus)
+        assert bus.active_subscriptions == 0
+    finally:
+        _close_all(sessions)

@@ -211,3 +211,34 @@ files incomplete because they hang): 98 passed, 54 failed, 7 errors, 9 skipped.
 - **Root cause category:** tooling/environment limit (no per-test timeout, no partial results)
 - **Resolution:** unresolved; the remaining two rounds were not run because they would get the same input
 - **Human intervention needed?** yes
+
+### P5 update after developer feedback (29 Nov)
+Regenerated through the code agent with the developer's diagnosis: `departure_repository.py`,
+`delay_stats_repository.py`, `api/websocket.py` (3 calls, 49 s; P4 reopened and re-approved).
+`tests/test_websocket_api.py` regenerated to close its sessions (assertions unchanged).
+Full run now finishes: 119 passed, 43 failed, 2 errors, 9 skipped in 30 s. Still red.
+
+- **F-19 -> fixed** (human diagnosis). The old stats repository inspected the table columns at
+  runtime, which supports the inferred cause (schema not visible to the generating agent).
+- **F-20 -> fixed** for the handshake and snapshot (human diagnosis).
+
+### F-23: The automatic fix round changed station ids and broke other tests
+- **What I tried:** compare per-file results before and after.
+- **What happened:** the fix round of F-22 replaced the station ids in `conftest.py`, but other test files still use `st-gallen` / `gossau-sg`. Most remaining failures are 404 / KeyError / UnknownStationError on these ids, and `test_normalizer_unit.py` went from 19 passed to 10 passed, 9 failed (StopIteration). Product code of the normalizer was not changed in between.
+- **Root cause category:** missing context (triage saw only conftest.py)
+- **Resolution:** unresolved
+- **Human intervention needed?** yes
+
+### F-24: The local test bus does not count subscriptions
+- **What I tried:** find the second hang.
+- **What happened:** `RedisBus.active_subscriptions` counts listener tasks; in local mode there are none, so it is always 0 and the NFR-001/REQ-020 tests fail. A failing test left 10 sessions open and hung the TestClient teardown. Real Redis subscriptions are not tested at all.
+- **Root cause category:** async/real-time complexity
+- **Resolution:** hang fixed in the test file; the counting is unresolved
+- **Human intervention needed?** yes
+
+### F-25: Tool bug - failing tests are not mapped to their test files
+- **What I tried:** check what the fix loop would receive.
+- **What happened:** pytest picks up the repository's `pytest.ini`, so JUnit class names start with `workspace.OstschweizLive.tests`. `parse_junit` treats parts starting with a capital letter as test classes and drops the project name, giving `workspace/tests/test_x.py`, which is in no test plan. `_involved_files` therefore returned 3 source files and conftest.py (cut to 30 000 characters), but none of the 9 failing test files. Calendar-App and To-Do-App have the same wrong paths in testing.json.
+- **Root cause category:** other (tool bug)
+- **Resolution:** unresolved; fix loop not run in this state
+- **Human intervention needed?** yes (change to the tool)

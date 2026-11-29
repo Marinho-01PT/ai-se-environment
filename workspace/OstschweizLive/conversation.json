@@ -314,6 +314,26 @@
         "errors": 0
       },
       "ts": "2026-11-29T00:20:17+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`tests/test_websocket_api.py`: When an assertion fails while several WebSocket sessions are open, they are never closed and the TestClient teardown hangs the whole suite. Make every test close all opened sessions in a try/finally block (or context managers). Change nothing else: keep every test, every assertion and every expected value exactly as it is.",
+      "phase": "P5",
+      "payload": {},
+      "ts": "2026-11-29T00:22:37+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 119 passed, 43 failed, 2 error(s), 9 skipped in 29.8 s. Use 'Auto-fix' or fix files in the Tests tab.",
+      "phase": "P5",
+      "payload": {
+        "passed": 119,
+        "failed": 43,
+        "errors": 2
+      },
+      "ts": "2026-11-29T00:23:26+00:00"
     }
   ]
 }

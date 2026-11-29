@@ -286,3 +286,33 @@ No test function or assertion was removed (only conftest.py changed among the te
   and the browser frontend have never been executed. REQ-031 (compose E2E) and REQ-032 (headless
   browser) are only approximated in-process.
 - Human interventions in P5: diagnosis of F-19/F-20, websocket test cleanup, tool fix F-25, F-26.
+
+## Check against the real API (29 Nov, 01:40 local time, 10 read-only requests)
+
+Recorded: 5 `locations` queries and 5 stationboards (150 departures). The St. Gallen board and the
+location answers are kept unmodified in `recordings/`. They are dated 2026-11-29; the file name
+`stgallen_2025-03-04.json` from REQ-030 was not used, because no recording from that day exists.
+The fixture tests therefore stay skipped.
+
+- **F-28 -> confirmed, unresolved:** 3 of 5 default stations are wrong in the product.
+
+  | Station | Product id | Is really | Correct id |
+  |---|---|---|---|
+  | St. Gallen | 8506302 | St. Gallen | 8506302 |
+  | St. Fiden | 8506303 | St. Gallen St. Fiden | 8506303 |
+  | Wittenbach | 8506305 | Goldach | 8506393 |
+  | Gossau SG | 8506311 | Rorschach | 8506210 |
+  | Rorschach | 8506313 | Rheineck | 8506311 |
+
+- **F-04/F-16 -> partly settled:** none of the 150 departures contains the text "cancel" in any
+  field; the keys the normalizer looks for do not exist in the sample. Whether a cancelled train is
+  reported at all (or simply disappears) stays open, the sample may contain no cancellation.
+- **Confirmed as assumed:** ISO timestamps with `+0100`, `prognosis.departure` null for most
+  departures (30 of 150 set), `to`, `stop.delay`. The normalizer converted all 150 entries.
+
+### F-29: The "line" is the train number, so line statistics are meaningless
+- **What I tried:** run the product's normalizer on the real stationboards.
+- **What happened:** the API's `name` is a train number (`013624`), the line is `category` + `number` (`SN` + `22`). The normalizer prefers `name`. On the real St. Gallen board each of the 5 most frequent "lines" occurs once. `/stats/delays` would return one entry per train instead of an average per line (REQ-016), and the board shows `013624` instead of `SN 22`. All tests are green because the fixtures use the invented shape.
+- **Root cause category:** wrong API assumption / hallucination
+- **Resolution:** unresolved
+- **Human intervention needed?** yes

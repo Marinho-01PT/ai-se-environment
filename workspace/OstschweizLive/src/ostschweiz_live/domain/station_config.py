@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 DEFAULT_STATIONS: tuple[tuple[str, str, str], ...] = (
     ("gss", "St. Gallen", "8506302"),
     ("stfiden", "St. Fiden", "8506303"),
-    ("wittenbach", "Wittenbach", "8506305"),
-    ("gossau", "Gossau SG", "8506311"),
-    ("rorschach", "Rorschach", "8506313"),
+    ("wittenbach", "Wittenbach", "8506393"),
+    ("gossau", "Gossau SG", "8506210"),
+    ("rorschach", "Rorschach", "8506311"),
 )
 
 # Accepted key spellings so that a hand-written config file is forgiving.

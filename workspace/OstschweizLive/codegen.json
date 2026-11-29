@@ -484,14 +484,14 @@
     {
       "path": "ostschweiz_live/domain/station_config.py",
       "status": "generated",
-      "sha256": "04bd78c065b7d9881bebd75900eeca44c3c7997ad78418c6574e835883e5e12e",
-      "updated_at": "2026-11-26T21:25:07+00:00"
+      "sha256": "bad36fa46db5821bf475a99fb674cd85b67d209174eac4f4da5ee127d7370774",
+      "updated_at": "2026-11-29T08:14:07+00:00"
     },
     {
       "path": "ostschweiz_live/domain/normalizer.py",
       "status": "generated",
-      "sha256": "3301e451f129222afde90352560ea939b43b04430de575a54998784b126c8bda",
-      "updated_at": "2026-11-26T21:24:47+00:00"
+      "sha256": "c41bafd4ee5191b031c6ed33fb06d495fc54388e68ff54a5d7224978dc93c4c7",
+      "updated_at": "2026-11-29T08:14:18+00:00"
     },
     {
       "path": "ostschweiz_live/persistence/database.py",
@@ -591,5 +591,5 @@
     }
   ],
   "problems": [],
-  "updated_at": "2026-11-29T00:36:53+00:00"
+  "updated_at": "2026-11-29T08:14:18+00:00"
 }

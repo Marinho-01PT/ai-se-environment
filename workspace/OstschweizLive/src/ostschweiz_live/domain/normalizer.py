@@ -218,10 +218,16 @@ class DepartureNormalizer:
         return self._first_present(*candidates)
 
     def _extract_line(self, entry: dict[str, Any]) -> str:
-        for key in ("line", "name"):
-            text = self._text(entry.get(key))
-            if text:
-                return text
+        """Derive the display line label of an entry.
+
+        The upstream API uses ``name`` for the train number (e.g. ``013624``),
+        while the rider-facing line is ``category`` + ``number`` (``SN`` + ``22``
+        -> ``SN22``). Priority order: explicit ``line``, then category+number,
+        then category or number alone, then ``name`` as last resort, then ``?``.
+        """
+        line_text = self._text(entry.get("line"))
+        if line_text:
+            return line_text
 
         category = self._text(entry.get("category"))
         number = self._text(entry.get("number"))
@@ -229,7 +235,14 @@ class DepartureNormalizer:
             if number.upper().startswith(category.upper()):
                 return number
             return f"{category}{number}"
-        return category or number or "?"
+        if category or number:
+            return category or number
+
+        name = self._text(entry.get("name"))
+        if name:
+            return name
+
+        return "?"
 
     def _extract_destination(self, entry: dict[str, Any]) -> str:
         for key in ("to", "destination", "towards", "target"):

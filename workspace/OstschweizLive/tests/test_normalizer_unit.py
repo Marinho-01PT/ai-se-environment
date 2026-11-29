@@ -7,7 +7,9 @@ DST spring-forward and DST fall-back.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -363,3 +365,38 @@ def test_reingested_departure_with_changed_prognosis_keeps_identity_key(
     assert first_poll.identity_key() == second_poll.identity_key()
     assert first_poll.delay_seconds == 180
     assert second_poll.delay_seconds == 600
+
+
+# ---------------------------------------------------------------------------
+# REQ-003 / REQ-004: a real recorded stationboard response
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_real_recorded_stgallen_stationboard():
+    """REQ-003/REQ-004: a real recording normalizes to 30 UTC departures."""
+    recording_path = (
+        Path(__file__).resolve().parents[1]
+        / "recordings"
+        / "stationboard_stgallen_2026-11-29.json"
+    )
+    raw = json.loads(recording_path.read_text(encoding="utf-8"))
+    station = Station(id="gss", name="St. Gallen", upstream_id="8506302")
+
+    departures = DepartureNormalizer().normalize(raw, station)
+
+    assert len(departures) == 30
+    assert len({departure.identity_key() for departure in departures}) == 30
+    assert sum(1 for departure in departures if departure.delay_seconds is not None) == 11
+
+    first = departures[0]
+    assert first.line == "SN22"
+    assert first.destination == "Winterthur"
+    assert first.planned_departure == datetime(2026, 11, 29, 0, 40, tzinfo=UTC)
+    assert first.delay_seconds == 0
+
+    entries = raw["stationboard"]
+    assert len(entries) == len(departures)
+    for entry, departure in zip(entries, departures):
+        expected_line = f"{entry.get('category') or ''}{entry.get('number') or ''}"
+        assert departure.line == expected_line
+        assert departure.line != entry.get("name")

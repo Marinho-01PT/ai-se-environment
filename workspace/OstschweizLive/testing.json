@@ -360,8 +360,8 @@
     {
       "path": "tests/test_normalizer_unit.py",
       "status": "generated",
-      "sha256": "fff97ed22c4c8c1e78023daa10cfc419bbca277d3e9f192875753d92bd15785b",
-      "updated_at": "2026-11-28T23:47:37+00:00"
+      "sha256": "cb2a7be608cb54ad5e4b86a2dc55f0030ac3e22cd46e03cb653fb56e04afba7d",
+      "updated_at": "2026-11-29T08:14:30+00:00"
     },
     {
       "path": "tests/test_ingest_resilience_unit.py",
@@ -377,16 +377,16 @@
     }
   ],
   "last_run": {
-    "at": "2026-11-29T00:38:46+00:00",
-    "passed": 165,
+    "at": "2026-11-29T08:15:25+00:00",
+    "passed": 166,
     "failed": 0,
     "errors": 0,
     "skipped": 9,
-    "duration": 29.78,
+    "duration": 52.52,
     "exit_code": 0,
     "timed_out": false,
-    "fingerprint": "8b53e415f96604fc3469bc33df0d5bad41536ba05186a59ca21695a43e109d53",
-    "output": ".............ssssss.ss.......................................s.......... [ 41%]\n........................................................................ [ 82%]\n..............................                                           [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n165 passed, 9 skipped, 1 warning in 28.83s\n",
+    "fingerprint": "b12e4fedb3b2b77ca895147746ebbe01e668c395640e5c8b80bd3458e16cf1b3",
+    "output": ".............ssssss.ss.......................................s.......... [ 41%]\n........................................................................ [ 82%]\n...............................                                          [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\jonas\\Desktop\\Coding-with-AI-Project\\ai-se-environment\\workspace\\OstschweizLive\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n166 passed, 9 skipped, 1 warning in 51.33s\n",
     "cases": [
       {
         "nodeid": "tests/test_chaos_degradation_acceptance.py::test_serves_last_known_board_as_stale_while_upstream_is_down",
@@ -1277,6 +1277,14 @@
         "details": ""
       },
       {
+        "nodeid": "tests/test_normalizer_unit.py::test_normalize_real_recorded_stgallen_stationboard",
+        "file": "tests/test_normalizer_unit.py",
+        "name": "test_normalize_real_recorded_stgallen_stationboard",
+        "outcome": "passed",
+        "message": "",
+        "details": ""
+      },
+      {
         "nodeid": "tests/test_realtime_contract_api.py::test_stations_returns_exactly_the_five_configured_names",
         "file": "tests/test_realtime_contract_api.py",
         "name": "test_stations_returns_exactly_the_five_configured_names",
@@ -1823,6 +1831,11 @@
       "at": "2026-11-29T00:38:14+00:00",
       "label": "manual",
       "summary": "165 passed, 9 skipped"
+    },
+    {
+      "at": "2026-11-29T00:38:46+00:00",
+      "label": "manual",
+      "summary": "165 passed, 9 skipped"
     }
   ],
   "fix_rounds": [
@@ -1884,5 +1897,5 @@
       "after": "164 passed, 9 skipped"
     }
   ],
-  "updated_at": "2026-11-29T00:38:46+00:00"
+  "updated_at": "2026-11-29T08:15:25+00:00"
 }

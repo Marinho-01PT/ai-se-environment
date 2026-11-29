@@ -436,6 +436,70 @@
         "errors": 0
       },
       "ts": "2026-11-29T00:38:46+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/domain/station_config.py`: Three default upstream ids are wrong (checked against the real API). The correct defaults are: gss 'St. Gallen' 8506302, stfiden 'St. Fiden' 8506303, wittenbach 'Wittenbach' 8506393, gossau 'Gossau SG' 8506210, rorschach 'Rorschach' 8506311. Change only these upstream ids, nothing else.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/domain/station_config.py"
+      },
+      "ts": "2026-11-29T08:13:52+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/domain/station_config.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/domain/station_config.py"
+        ]
+      },
+      "ts": "2026-11-29T08:14:07+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`ostschweiz_live/domain/normalizer.py`: _extract_line uses the API field 'name', but in real responses 'name' is the train number (e.g. '013624'). The line is category + number (category 'SN', number '22' -> 'SN22'). Use this order: 'line' if present, then category + number, then category or number alone, then 'name' as last resort, then '?'. Keep the existing rule for a number that already starts with the category. Change nothing else.",
+      "phase": "P4",
+      "payload": {
+        "file": "ostschweiz_live/domain/normalizer.py"
+      },
+      "ts": "2026-11-29T08:14:08+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "code",
+      "text": "Regenerated `ostschweiz_live/domain/normalizer.py`.",
+      "phase": "P4",
+      "payload": {
+        "files": [
+          "ostschweiz_live/domain/normalizer.py"
+        ]
+      },
+      "ts": "2026-11-29T08:14:18+00:00"
+    },
+    {
+      "role": "user",
+      "kind": "note",
+      "text": "`tests/test_normalizer_unit.py`: Add one new test for REQ-003/REQ-004 with a real API response: load Path(__file__).resolve().parents[1] / 'recordings' / 'stationboard_stgallen_2026-11-29.json' (UTF-8 JSON, the list is under 'stationboard'; do NOT skip if it is missing, fail). Normalize the list for a Station(id='gss', name='St. Gallen', upstream_id='8506302'). Assert: 30 departures; 30 distinct identity keys; exactly 11 with delay_seconds not None; the first has line 'SN22', destination 'Winterthur', planned_departure 2026-11-29 00:40 UTC and delay_seconds 0; for every raw entry the line equals category + number of that entry and never equals its 'name'. Change nothing else: keep every other test, assertion and expected value exactly as it is.",
+      "phase": "P5",
+      "payload": {},
+      "ts": "2026-11-29T08:14:18+00:00"
+    },
+    {
+      "role": "assistant",
+      "kind": "test_run",
+      "text": "Test run: 166 passed, 9 skipped in 52.5 s.",
+      "phase": "P5",
+      "payload": {
+        "passed": 166,
+        "failed": 0,
+        "errors": 0
+      },
+      "ts": "2026-11-29T08:15:25+00:00"
     }
   ]
 }

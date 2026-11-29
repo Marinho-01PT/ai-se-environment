@@ -316,3 +316,12 @@ The fixture tests therefore stay skipped.
 - **Root cause category:** wrong API assumption / hallucination
 - **Resolution:** unresolved
 - **Human intervention needed?** yes
+
+### Update after the API check (29 Nov): 166 passed, 9 skipped, P4/P5 re-approved
+- **F-28 -> fixed** in the product defaults (developer feedback, 1 call). The new ids come from the
+  `locations` answers; the stationboards of 8506393 (Wittenbach) and 8506210 (Gossau SG) were not
+  fetched. conftest.py still contains invented ids (harmless, the API is mocked there).
+- **F-29 -> fixed** (developer feedback, 1 call). On the recorded boards the lines are now e.g.
+  SN22, IR13, S2. One new test runs the normalizer on the unmodified recording and fails if the
+  file is missing.
+- **F-04/F-16** stay open (no cancellation in the sample).

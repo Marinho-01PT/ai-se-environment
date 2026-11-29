@@ -116,6 +116,13 @@ now names the classes per container.
 
 ## P4 Code generation
 
+### F-18: Only .py/.html/.js/.css can be planned - config and fixture files are rejected
+- **What I tried:** check `.llm_cache` for repair rounds (after the fact).
+- **What happened:** the first plan contained `config/stations.json` and `tests/fixtures/stgallen_2025-03-04.json`. Validation rejected both file types; the repair reply turned the fixture into a Python module and dropped the station file (see F-13). REQ-027 (mounted station configuration) therefore only has defaults in Python code.
+- **Root cause category:** tooling/environment limit
+- **Resolution:** unresolved - P4 cannot produce JSON/YAML/Markdown files.
+- **Human intervention needed?** yes (found only by reading the cache)
+
 ### F-12: Connection error on the plan call
 - **What I tried:** create the P4 file plan.
 - **What happened:** `LLMError: LLM request failed: Connection error.` after all 4 attempts with backoff. OpenRouter answered a plain `curl` right afterwards (HTTP 200, 5.3 s).
@@ -126,7 +133,7 @@ now names the classes per container.
 ### F-13: The first code plan silently reduced the scope
 - **What I tried:** review the first P4 plan (24 files) against requirements and design.
 - **What happened:**
-  - **Postgres dropped:** no Postgres driver in the dependencies; `db.py` "opens the SQL database" from a file path, i.e. SQLite. Cause: the environment's plan prompt asks for `create_app(<storage path>)` so that P5 tests can use a temp path – a convention made for SQLite/JSON apps.
+  - **Postgres dropped:** no Postgres driver in the dependencies; `db.py` "opens the SQL database" from a file path, i.e. SQLite. Likely cause (not proven): the environment's plan prompt asks for `create_app(<storage path>)` so that P5 tests can use a temp path – a convention made for SQLite/JSON apps.
   - **Redis optional and ingest inside the API process:** "in-process fallback when no Redis URL is configured", `create_app(..., start_ingest=True)` – the two services became one process.
   - **Tests in src/:** `ostschweiz_live/tests/test_normalization.py`, `test_integration_e2e.py`, `fixtures.py` planned as production files, `pytest` in the runtime dependencies – P4 tried to do P5's job.
   - **Fabricated "recorded" fixture:** "the recorded St. Gallen stationboard response for 2025-03-04" – P4 has no network access, so this would be invented data presented as a real recording (REQ-030).
@@ -142,9 +149,11 @@ now names the classes per container.
 - **Resolution:** no action needed in this run; the limit is the next ceiling for larger projects.
 - **Human intervention needed?** no
 
-**P4 result:** 24 files, ~7 700 lines, 21 min of generation (one call per file, 1 repair
-round), static check without problems, approved. Total P4 calls: 2 plan + 24 files + 1 repair
-(+1 failed connection).
+**P4 result:** 24 files, ~7 700 lines, 21 min of generation (one call per file, all 24
+valid on the first attempt), static check without problems, approved. Successful P4 calls: first
+plan + 1 plan repair + replan + 24 files = 27 (plus the failed connection attempts).
+_Correction (29 Nov): an earlier version attributed the repair to a file; `.llm_cache` shows it
+was the first plan._
 
 ### F-15: Static check is green, but critical paths are unchecked and partly wrong
 - **What I tried:** review the generated code beyond the static check (syntax, planned classes, internal imports).

@@ -1,0 +1,396 @@
+{
+  "project": "OstschweizLive",
+  "plan": {
+    "files": [
+      {
+        "path": "tests/conftest.py",
+        "kind": "fixtures",
+        "purpose": "Shared fixtures only. Builds an isolated app per test on a tmp_path SQLite database URL via create_app/create_ingest_app factories and yields the framework test client plus WebSocket client. Provides a five-station configuration file fixture (and a variant with six/zero stations), repository access helpers, seed factories for valid Departure rows and delay samples (including past/future, null-delay and cancelled variants), raw stationboard payload builders for CET/CEST/null-prognosis/cancelled cases, the recorded fixture loader for stgallen_2025-03-04.json, a fake clock and seeded random source, an httpx MockTransport upstream builder, and an in-process RedisBus helper that records published messages. Guarantees no external network access.",
+        "req_ids": [
+          "REQ-013",
+          "REQ-027",
+          "REQ-030",
+          "NFR-006"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-04",
+          "UC-05",
+          "UC-10"
+        ],
+        "targets": [
+          "ostschweiz_live/app.py",
+          "ostschweiz_live/ingest_app.py",
+          "ostschweiz_live/wiring.py",
+          "ostschweiz_live/persistence/database.py",
+          "ostschweiz_live/domain/station_config.py",
+          "ostschweiz_live/domain/models.py"
+        ]
+      },
+      {
+        "path": "tests/test_stations_api.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance tests for station configuration and the public read-only contract: GET /stations returns HTTP 200 with exactly five objects each having a non-empty id and name; an empty configuration file yields an empty JSON array; a configuration file extended with 'gossau' is picked up by a fresh app instance without code change and exposes six stations; GET /stations/unknown/departures returns HTTP 404 with a non-empty error field; responses require no authentication and set no cookies or user identifiers.",
+        "req_ids": [
+          "REQ-013",
+          "REQ-015",
+          "REQ-027",
+          "NFR-008"
+        ],
+        "use_cases": [
+          "UC-04",
+          "UC-09"
+        ],
+        "targets": [
+          "ostschweiz_live/app.py",
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/domain/station_config.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/wiring.py"
+        ]
+      },
+      {
+        "path": "tests/test_departures_api.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance tests for the departure board read model: with 10 past and 35 future departures seeded, GET /stations/gss/departures returns exactly the 30 soonest future departures sorted ascending by planned_departure with departure_id, line, destination, planned_departure, expected_departure, delay_seconds, has_real_time, cancelled, last_success_at and is_stale; a null-delay departure exposes delay_seconds null and has_real_time false; cancelled departures are returned with cancelled true; the persisted board is still served with HTTP 200 when the upstream API is unreachable; is_stale is true when last_success_at is 90+ seconds old and false at 30 seconds, always with the stored last_success_at echoed; a large seeded dataset still answers well under the latency budget.",
+        "req_ids": [
+          "REQ-007",
+          "REQ-012",
+          "REQ-014",
+          "NFR-002",
+          "NFR-004"
+        ],
+        "use_cases": [
+          "UC-04"
+        ],
+        "targets": [
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/app.py"
+        ]
+      },
+      {
+        "path": "tests/test_stats_api.py",
+        "kind": "acceptance",
+        "purpose": "HTTP acceptance tests for GET /stats/delays: three line 'S1' departures in the 09:00 UTC hour with delays 60, 120 and 300 yield an entry with line 'S1', hour_start '2025-03-04T09:00:00Z', avg_delay_seconds 160 and sample_count 3; a null-delay departure and four cancelled departures with delay 600 do not contribute (the remaining single 60 s sample gives sample_count 1); departures older than 24 hours are excluded; empty results return an empty array; the optional station and hours query parameters filter as documented.",
+        "req_ids": [
+          "REQ-016",
+          "REQ-004",
+          "REQ-005"
+        ],
+        "use_cases": [
+          "UC-06"
+        ],
+        "targets": [
+          "ostschweiz_live/persistence/delay_stats_repository.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/api/rest.py"
+        ]
+      },
+      {
+        "path": "tests/test_ingest_pipeline_api.py",
+        "kind": "acceptance",
+        "purpose": "End-to-end ingest acceptance tests driven through the app and an injected httpx MockTransport upstream plus a fake clock and the in-process RedisBus: a 12-departure poll results in 12 rows for station 'gss' and the departures become visible on GET /stations/gss/departures; a second poll with a changed prognosis keeps exactly one row whose delay_seconds reflects the change and publishes one message with the departure identity and delay_seconds for 'station:gss'; an identical poll publishes nothing; departures ten minutes apart create two rows; CET/CEST and the ambiguous autumn hour are stored as distinct UTC records with Z-suffixed timestamps; cancelled departures are stored with cancelled true. Also drives the poll loop deterministically: five stations over a simulated 60 s window get at least 2 requests each, a non-responding upstream is aborted at the 10 s timeout and counted as a failure, 500-then-200 retries are spaced by backoff, five consecutive failures open the circuit for 60 s followed by exactly one probe, and a healthy station keeps its 30 s cadence while another is backing off. Uses the recorded stgallen_2025-03-04.json fixture to assert the expected normalized row count and at least one expected Redis message.",
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-003",
+          "REQ-006",
+          "REQ-008",
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "REQ-030",
+          "NFR-003",
+          "NFR-005"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-02",
+          "UC-03",
+          "UC-10"
+        ],
+        "targets": [
+          "ostschweiz_live/services/ingest_service.py",
+          "ostschweiz_live/services/stationboard_client.py",
+          "ostschweiz_live/services/backoff_circuit_breaker.py",
+          "ostschweiz_live/services/redis_bus.py",
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py",
+          "ostschweiz_live/app.py"
+        ]
+      },
+      {
+        "path": "tests/test_websocket_api.py",
+        "kind": "acceptance",
+        "purpose": "WebSocket acceptance tests with the framework test client: connecting to /ws/stations/gss delivers a first message of type 'snapshot' containing the 12 stored departures within the timeout; an update published on 'station:gss' reaches the connected client as a message of type 'update' with the same departure_id; a connection to /ws/stations/unknown is closed with code 4404; ten clients connect and all disconnect, after which the hub refcount and the Redis subscription for 'station:gss' return to zero; many simultaneous clients on one station still result in at most one Redis subscription.",
+        "req_ids": [
+          "REQ-017",
+          "REQ-018",
+          "REQ-019",
+          "REQ-020",
+          "NFR-001"
+        ],
+        "use_cases": [
+          "UC-05"
+        ],
+        "targets": [
+          "ostschweiz_live/api/websocket.py",
+          "ostschweiz_live/services/websocket_hub.py",
+          "ostschweiz_live/services/redis_bus.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/app.py"
+        ]
+      },
+      {
+        "path": "tests/test_realtime_contract_api.py",
+        "kind": "acceptance",
+        "purpose": "Acceptance tests for the data contract the browser SPA consumes (no JavaScript is executed): GET /stations returns exactly the five configured names including 'St. Gallen' and 'Gossau SG' with their ids so a picker can preselect and switch stations; GET /stations/gossau/departures returns the limit-30, planned-time-ascending board with every field needed to update a row in place (delay_seconds, expected_departure, has_real_time, cancelled); is_stale flips to true after 90 seconds without a successful poll and back to false after a fresh one, matching the 'data stale' threshold; GET /stats/delays returns 24 hourly buckets with the values 160, 0 and 300 and an empty array when there is no data so the chart can show 'No delay data yet'; a client that disconnects and reconnects to /ws/stations/gss receives a fresh snapshot, proving reconnection and resynchronisation are supported.",
+        "req_ids": [
+          "REQ-021",
+          "REQ-022",
+          "REQ-023",
+          "REQ-024",
+          "REQ-025"
+        ],
+        "use_cases": [
+          "UC-07",
+          "UC-08"
+        ],
+        "targets": [
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/api/websocket.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/services/websocket_hub.py"
+        ]
+      },
+      {
+        "path": "tests/test_health_api.py",
+        "kind": "acceptance",
+        "purpose": "HTTP health acceptance tests for both containers: GET /health on the API app returns HTTP 200 with postgres and redis reported ok when DependencyProbe reaches both dependencies; a probe that cannot reach Redis makes the endpoint return HTTP 503 with the redis dependency reported down while postgres stays ok; the ingest app exposes the same HealthService-backed /health response schema without touching the query repositories.",
+        "req_ids": [
+          "REQ-033"
+        ],
+        "use_cases": [
+          "UC-11"
+        ],
+        "targets": [
+          "ostschweiz_live/services/health_service.py",
+          "ostschweiz_live/api/rest.py",
+          "ostschweiz_live/ingest_app.py",
+          "ostschweiz_live/wiring.py"
+        ]
+      },
+      {
+        "path": "tests/test_chaos_degradation_acceptance.py",
+        "kind": "acceptance",
+        "purpose": "Deterministic chaos acceptance test at the process level: the injected upstream returns HTTP 500 and never-responding requests for the whole run, the ingest loop's retry intervals increase and stay bounded, the circuit breaker opens and later probes exactly once, and all the while GET /stations, GET /stations/gss/departures and GET /stats/delays keep answering HTTP 200 with the last known board, is_stale true and the original last_success_at. When the upstream recovers the next poll succeeds, is_stale returns to false and the board updates without a restart; no request during the outage returns a 5xx.",
+        "req_ids": [
+          "REQ-032",
+          "REQ-012",
+          "NFR-004"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-04",
+          "UC-10"
+        ],
+        "targets": [
+          "ostschweiz_live/app.py",
+          "ostschweiz_live/services/ingest_service.py",
+          "ostschweiz_live/services/backoff_circuit_breaker.py",
+          "ostschweiz_live/services/stationboard_client.py",
+          "ostschweiz_live/services/board_service.py",
+          "ostschweiz_live/api/rest.py"
+        ]
+      },
+      {
+        "path": "tests/test_delivery_requirements_acceptance.py",
+        "kind": "acceptance",
+        "purpose": "Acceptance tests for the delivery-level requirements, asserted offline against the repository artefacts and the started app: docker-compose.yml declares postgres, redis, ingest-service, api-service and frontend with health checks and mounts the station configuration file, and a locally started app answers GET /stations with HTTP 200; changing the mounted station file adds a station without code change; DESIGN.md contains a section with an explicit trade-off for deduplication identity, 10-minute upstream outage behaviour, retention/aggregation and WebSocket fan-out for 1000 clients; the normalization unit suite registers at least one case each for null prognosis, cancelled, midnight rollover, DST spring-forward and DST fall-back and passes offline; the recorded fixture stgallen_2025-03-04.json is present and drives the integration assertions; an E2E WebSocket scenario asserts a 'snapshot' followed by at least one 'update'; the whole offline suite is asserted to run without network access within the time budget.",
+        "req_ids": [
+          "REQ-026",
+          "REQ-028",
+          "REQ-029",
+          "REQ-030",
+          "REQ-031",
+          "NFR-006",
+          "NFR-007"
+        ],
+        "use_cases": [
+          "UC-09",
+          "UC-10"
+        ],
+        "targets": [
+          "ostschweiz_live/app.py",
+          "ostschweiz_live/ingest_app.py",
+          "ostschweiz_live/__main__.py",
+          "ostschweiz_live/config.py"
+        ]
+      },
+      {
+        "path": "tests/test_normalizer_unit.py",
+        "kind": "unit",
+        "purpose": "Direct unit tests for DepartureNormalizer and the Departure identity: '2025-03-04T08:15:00+0100' becomes '2025-03-04T07:15:00Z'; both occurrences of the ambiguous autumn hour become distinct UTC records; spring-forward and midnight rollover produce a future-looking UTC planned time; a prognosis yields delay_seconds 180 and has_real_time true; a null prognosis yields null delay and has_real_time false; cancelled is preserved; identity_key is built from station id, line, destination and UTC planned time so equal keys deduplicate and ten-minute-apart departures do not; to_utc_iso always emits the Z-suffixed format.",
+        "req_ids": [
+          "REQ-003",
+          "REQ-004",
+          "REQ-005",
+          "REQ-006",
+          "REQ-029"
+        ],
+        "use_cases": [
+          "UC-02"
+        ],
+        "targets": [
+          "ostschweiz_live/domain/normalizer.py",
+          "ostschweiz_live/domain/models.py"
+        ]
+      },
+      {
+        "path": "tests/test_ingest_resilience_unit.py",
+        "kind": "unit",
+        "purpose": "Deterministic unit tests for the ingest resilience pieces with a fake clock and seeded random source: backoff starts at 1 s, doubles, caps at 60 s and stays within plus/minus 20 percent jitter, with consecutive retry intervals never exceeding 72 s; five consecutive failures open the per-station circuit, nothing is sent for 60 s, exactly one half-open probe is allowed, a successful probe closes it and a failed one keeps it open; per-station state is independent; StationboardClient parses JSON, raises StationboardUnavailable for non-2xx, transport errors and timeouts, uses the 10 s default timeout and reports the failure to the breaker; 100 consecutive failures do not crash the loop and leave bounded state; the repository upsert is idempotent by natural key, returns only genuinely changed rows and produces hourly delay samples excluding cancelled and null-delay entries.",
+        "req_ids": [
+          "REQ-001",
+          "REQ-002",
+          "REQ-009",
+          "REQ-010",
+          "REQ-011",
+          "REQ-006",
+          "REQ-008",
+          "NFR-005"
+        ],
+        "use_cases": [
+          "UC-01",
+          "UC-02",
+          "UC-03"
+        ],
+        "targets": [
+          "ostschweiz_live/services/backoff_circuit_breaker.py",
+          "ostschweiz_live/services/stationboard_client.py",
+          "ostschweiz_live/services/ingest_service.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py",
+          "ostschweiz_live/services/redis_bus.py"
+        ]
+      },
+      {
+        "path": "tests/test_retention_job_unit.py",
+        "kind": "unit",
+        "purpose": "Deterministic unit tests for RetentionJob and the purge queries: with an injected clock, departures older than the configurable 7 days and delay samples older than 90 days are deleted, fresh rows of both kinds remain, the reported purge counts are accurate, a second run is a no-op, and changing the configured retention days changes the cutoffs accordingly.",
+        "req_ids": [
+          "NFR-009"
+        ],
+        "use_cases": [
+          "UC-12"
+        ],
+        "targets": [
+          "ostschweiz_live/services/retention_job.py",
+          "ostschweiz_live/persistence/departure_repository.py",
+          "ostschweiz_live/persistence/delay_stats_repository.py",
+          "ostschweiz_live/config.py"
+        ]
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "tests/conftest.py",
+      "status": "generated",
+      "sha256": "346f7083e1a5fba6adf74b47931dc6c5bacbf7afed3cf1aa1c467dc55187156e",
+      "updated_at": "2026-11-28T23:34:26+00:00"
+    },
+    {
+      "path": "tests/test_stations_api.py",
+      "status": "generated",
+      "sha256": "e7517d2402b47944140370189a7643ef4a399ed671677e4518328e56766a7c6b",
+      "updated_at": "2026-11-28T23:50:27+00:00"
+    },
+    {
+      "path": "tests/test_departures_api.py",
+      "status": "generated",
+      "sha256": "3d6a646c145a148876ea578ff7cb4c8e92642c9965e63723c67edeafdbf284db",
+      "updated_at": "2026-11-28T23:39:08+00:00"
+    },
+    {
+      "path": "tests/test_stats_api.py",
+      "status": "generated",
+      "sha256": "80143ff6e0bbd76d8fd4f3a551f3f7ef89ba62e2f100529533ccc2e31d3f5395",
+      "updated_at": "2026-11-28T23:51:52+00:00"
+    },
+    {
+      "path": "tests/test_ingest_pipeline_api.py",
+      "status": "generated",
+      "sha256": "6d1de6bd2dba146e1ff81f6bf4e0c729cb234c184811065c3f2c753a96a90bfb",
+      "updated_at": "2026-11-28T23:43:11+00:00"
+    },
+    {
+      "path": "tests/test_websocket_api.py",
+      "status": "generated",
+      "sha256": "857ddd4aba2934543c91fecb60b02b97d48b4bccef37441e3b941e538f659463",
+      "updated_at": "2026-11-28T23:53:19+00:00"
+    },
+    {
+      "path": "tests/test_realtime_contract_api.py",
+      "status": "generated",
+      "sha256": "30a3746b5899c0a29a7f2a6b10cd414f79b7609d68ac9fe8c1389223c68d8d5e",
+      "updated_at": "2026-11-28T23:49:07+00:00"
+    },
+    {
+      "path": "tests/test_health_api.py",
+      "status": "generated",
+      "sha256": "2d7825fa97b0c1206b4c9807aa06bfd9ca4c63623811d6b5b8a85a4a74d3c7df",
+      "updated_at": "2026-11-28T23:40:02+00:00"
+    },
+    {
+      "path": "tests/test_chaos_degradation_acceptance.py",
+      "status": "generated",
+      "sha256": "8b6becfa25d9418c992fe6efbeb80eb1d92cf504417843ac83f92922a83502dc",
+      "updated_at": "2026-11-28T23:36:17+00:00"
+    },
+    {
+      "path": "tests/test_delivery_requirements_acceptance.py",
+      "status": "generated",
+      "sha256": "fe784d889788e16c9f33cc06f6fd81f8d944027c721c88565ddaed8dd5161ed4",
+      "updated_at": "2026-11-28T23:37:42+00:00"
+    },
+    {
+      "path": "tests/test_normalizer_unit.py",
+      "status": "generated",
+      "sha256": "fff97ed22c4c8c1e78023daa10cfc419bbca277d3e9f192875753d92bd15785b",
+      "updated_at": "2026-11-28T23:47:37+00:00"
+    },
+    {
+      "path": "tests/test_ingest_resilience_unit.py",
+      "status": "generated",
+      "sha256": "26439e6e43b57081b4b841ab111cf812fe5a40665bfc21c680d8922f3ef52138",
+      "updated_at": "2026-11-28T23:45:40+00:00"
+    },
+    {
+      "path": "tests/test_retention_job_unit.py",
+      "status": "generated",
+      "sha256": "db6c2d3d67e6de401edfa964cd8cd70b1933cc1af101669369f81ce8280d65f6",
+      "updated_at": "2026-11-28T23:50:12+00:00"
+    }
+  ],
+  "last_run": {
+    "at": "2026-11-28T23:58:55+00:00",
+    "passed": 0,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration": 300.14,
+    "exit_code": null,
+    "timed_out": true,
+    "fingerprint": "c03997f67ab15dd1fd88488f72dcf43ac7d731aa48c0c8c5c37bd0ae3ecf2f15",
+    "output": "FFF..EF...F...ssssss.ss\n[timed out after 300 s]",
+    "cases": [],
+    "label": "manual"
+  },
+  "history": [],
+  "fix_rounds": [],
+  "updated_at": "2026-11-28T23:58:55+00:00"
+}
